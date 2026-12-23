@@ -23,6 +23,7 @@ class MenuItemResource extends JsonResource
             'is_available' => (bool) $this->is_available,
             'is_featured' => (bool) $this->is_featured,
             'is_vegetarian' => (bool) $this->is_vegetarian,
+            'option_groups' => MenuItemOptionGroupResource::collection($this->whenLoaded('optionGroups')),
         ];
     }
 }

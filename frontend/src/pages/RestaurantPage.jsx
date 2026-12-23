@@ -12,6 +12,28 @@ import {
 } from 'lucide-react';
 import api from '../services/api';
 import { useCart } from '../context/CartContext';
+import { getRestaurantBanner, getDishImage } from '../utils/foodImages';
+import ItemCustomizationModal from '../components/ItemCustomizationModal';
+
+function DishThumb({ item, restaurant }) {
+  const [imgError, setImgError] = useState(false);
+  const src = getDishImage(item, restaurant);
+  if (!src || imgError) {
+    return (
+      <div className="flex h-full w-full items-center justify-center text-orange-300">
+        <Utensils className="h-8 w-8" />
+      </div>
+    );
+  }
+  return (
+    <img
+      src={src}
+      alt={item.name}
+      onError={() => setImgError(true)}
+      className="h-full w-full object-cover"
+    />
+  );
+}
 
 export default function RestaurantPage() {
   const { slug } = useParams();
@@ -20,11 +42,13 @@ export default function RestaurantPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [activeCategory, setActiveCategory] = useState(null);
-  const [notes, setNotes] = useState({});
+  const [bannerError, setBannerError] = useState(false);
+  const [selectedItem, setSelectedItem] = useState(null);
 
   useEffect(() => {
     setLoading(true);
     setError('');
+    setBannerError(false);
     api
       .get(`/restaurants/${slug}`)
       .then((res) => {
@@ -66,10 +90,23 @@ export default function RestaurantPage() {
     );
   }
 
-  const handleAdd = (item) => {
-    addItem(restaurant, item, 1, notes[item.id] || '');
-    setNotes((prev) => ({ ...prev, [item.id]: '' }));
+  const handleModalAdd = ({
+    restaurant: targetRest,
+    item,
+    quantity,
+    specialInstructions,
+    selectedOptions,
+    unavailableAction,
+    unitPrice,
+  }) => {
+    addItem(targetRest, item, quantity, specialInstructions, {
+      selectedOptions,
+      unavailableAction,
+      unitPrice,
+    });
   };
+
+  const bannerSrc = getRestaurantBanner(restaurant);
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
@@ -81,13 +118,45 @@ export default function RestaurantPage() {
         All Restaurants
       </Link>
 
+      {/* Super Admin Approved Restaurant Advertisements */}
+      {Array.isArray(restaurant.ads) && restaurant.ads.length > 0 && (
+        <div className="mb-5 grid gap-3 sm:grid-cols-2">
+          {restaurant.ads.map((ad) => (
+            <div
+              key={ad.id}
+              className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-slate-900 via-orange-700 to-orange-500 p-5 text-white shadow-sm"
+            >
+              {ad.image_url && (
+                <img
+                  src={ad.image_url}
+                  alt={ad.title}
+                  className="absolute inset-0 h-full w-full object-cover opacity-25"
+                />
+              )}
+              <div className="relative">
+                {ad.badge_text && (
+                  <span className="inline-block rounded-full bg-white/20 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider">
+                    {ad.badge_text}
+                  </span>
+                )}
+                <h3 className="mt-1.5 text-base font-extrabold">{ad.title}</h3>
+                {ad.subtitle && (
+                  <p className="mt-1 text-xs text-white/90">{ad.subtitle}</p>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
       {/* Banner Card */}
       <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
         <div className="relative h-48 w-full bg-gradient-to-br from-orange-500 to-amber-400 sm:h-64">
-          {restaurant.banner_url ? (
+          {bannerSrc && !bannerError ? (
             <img
-              src={restaurant.banner_url}
+              src={bannerSrc}
               alt={restaurant.name}
+              onError={() => setBannerError(true)}
               className="h-full w-full object-cover"
             />
           ) : (
@@ -141,7 +210,7 @@ export default function RestaurantPage() {
               </span>
               <span className="inline-flex items-center gap-1 rounded-xl bg-slate-100 px-3 py-2">
                 <Bike className="h-4 w-4 text-slate-500" />
-                PKR {Number(restaurant.delivery_fee).toLocaleString()}
+                Rs. {Number(restaurant.delivery_fee).toLocaleString()}
               </span>
             </div>
           </div>
@@ -157,7 +226,7 @@ export default function RestaurantPage() {
             onClick={() => setActiveCategory(cat.id)}
             className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-semibold transition ${
               activeCategory === cat.id
-                ? 'bg-orange-500 text-white shadow-sm'
+                ? 'bg-slate-900 text-white shadow-sm'
                 : 'border border-slate-200 bg-white text-slate-700 hover:border-orange-300'
             }`}
           >
@@ -172,68 +241,61 @@ export default function RestaurantPage() {
           <section key={cat.id} id={`cat-${cat.id}`} className="scroll-mt-32">
             <h2 className="mb-3 text-xl font-bold text-slate-900">{cat.name}</h2>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              {(cat.items || []).map((item) => (
-                <div
-                  key={item.id}
-                  className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-orange-200"
-                >
-                  <div className="flex gap-4">
-                    <div className="flex-1">
-                      <h3 className="text-base font-bold text-slate-900">{item.name}</h3>
-                      <p className="mt-1 text-xs leading-relaxed text-slate-500">
+              {(cat.items || []).map((item) => {
+                const hasOptions = (item.option_groups || []).length > 0;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    disabled={!restaurant.is_open}
+                    onClick={() => setSelectedItem(item)}
+                    className="group flex items-stretch justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-orange-300 hover:shadow-md disabled:opacity-60"
+                  >
+                    <div className="flex flex-1 flex-col">
+                      <h3 className="text-base font-bold text-slate-900 group-hover:text-orange-600">
+                        {item.name}
+                      </h3>
+                      <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-500">
                         {item.description}
                       </p>
-                      <div className="mt-2.5 flex items-center gap-2">
+                      <div className="mt-auto flex flex-wrap items-center gap-2 pt-3">
                         <span className="text-sm font-extrabold text-orange-600">
-                          PKR {Number(item.effective_price).toLocaleString()}
+                          {hasOptions ? 'from ' : ''}Rs. {Number(item.effective_price).toLocaleString()}
                         </span>
                         {item.discount_price && (
                           <span className="text-xs text-slate-400 line-through">
-                            PKR {Number(item.price).toLocaleString()}
+                            Rs. {Number(item.price).toLocaleString()}
+                          </span>
+                        )}
+                        {hasOptions && (
+                          <span className="rounded-full bg-orange-50 px-2 py-0.5 text-[10px] font-bold text-orange-600">
+                            Customizable
                           </span>
                         )}
                       </div>
                     </div>
 
-                    <div className="h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-orange-50">
-                      {item.image_url ? (
-                        <img
-                          src={item.image_url}
-                          alt={item.name}
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center text-orange-300">
-                          <Utensils className="h-8 w-8" />
-                        </div>
-                      )}
+                    <div className="relative h-28 w-28 shrink-0 overflow-hidden rounded-xl bg-orange-50">
+                      <DishThumb item={item} restaurant={restaurant} />
+                      <span className="absolute bottom-2 right-2 flex h-8 w-8 items-center justify-center rounded-full bg-white text-orange-600 shadow-md transition group-hover:bg-orange-500 group-hover:text-white">
+                        <Plus className="h-4 w-4 stroke-[2.5]" />
+                      </span>
                     </div>
-                  </div>
-
-                  <div className="flex items-center gap-2 border-t border-slate-100 pt-3">
-                    <input
-                      type="text"
-                      value={notes[item.id] || ''}
-                      onChange={(e) => setNotes((prev) => ({ ...prev, [item.id]: e.target.value }))}
-                      placeholder="Optional note (e.g., extra spicy, no onions)"
-                      className="flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-700 outline-none focus:border-orange-400 focus:bg-white"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => handleAdd(item)}
-                      disabled={!restaurant.is_open}
-                      className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-orange-500 px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-orange-600 disabled:bg-slate-300"
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                      Add
-                    </button>
-                  </div>
-                </div>
-              ))}
+                  </button>
+                );
+              })}
             </div>
           </section>
         ))}
       </div>
+
+      {/* Foodpanda-style Customization Modal */}
+      <ItemCustomizationModal
+        item={selectedItem}
+        restaurant={restaurant}
+        onClose={() => setSelectedItem(null)}
+        onAdd={handleModalAdd}
+      />
     </div>
   );
 }

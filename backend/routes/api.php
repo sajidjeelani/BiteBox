@@ -1,11 +1,23 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AddressController;
+use App\Http\Controllers\Api\V1\Admin\AdminAdController;
+use App\Http\Controllers\Api\V1\Admin\AdminDashboardController;
+use App\Http\Controllers\Api\V1\Admin\AdminLiveOrderController;
+use App\Http\Controllers\Api\V1\Admin\AdminManagementController;
+use App\Http\Controllers\Api\V1\Admin\AdminRestaurantController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CityController;
 use App\Http\Controllers\Api\V1\OrderController;
 use App\Http\Controllers\Api\V1\PaymentController;
 use App\Http\Controllers\Api\V1\RestaurantController;
+use App\Http\Controllers\Api\V1\Vendor\VendorAdController;
+use App\Http\Controllers\Api\V1\Vendor\VendorDashboardController;
+use App\Http\Controllers\Api\V1\Vendor\VendorMenuController;
+use App\Http\Controllers\Api\V1\Vendor\VendorOrderController;
+use App\Http\Controllers\Api\V1\Vendor\VendorRestaurantController;
+use App\Models\Order;
+use App\Models\SystemSetting;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
@@ -17,20 +29,41 @@ Route::prefix('v1')->group(function () {
         'errors' => null,
     ]));
 
+    // Public global open/close order status (for storefront alert banner)
+    Route::get('/store-status', fn () => response()->json([
+        'success' => true,
+        'message' => 'Store status retrieved.',
+        'data' => SystemSetting::ordersStatus(),
+        'errors' => null,
+    ]));
+
+    // Shared canonical order statuses (used by Customer, Vendor, Rider, and Super Admin portals)
+    Route::get('/order-statuses', fn () => response()->json([
+        'success' => true,
+        'message' => 'Order statuses retrieved.',
+        'data' => array_map(fn ($s) => [
+            'value' => $s,
+            'label' => Order::STATUS_LABELS[$s] ?? ucfirst($s),
+            'is_active' => in_array($s, Order::ACTIVE_STATUSES, true),
+        ], Order::STATUSES),
+        'errors' => null,
+    ]));
+
     // Public City & Location endpoints
     Route::get('/cities', [CityController::class, 'index']);
     Route::get('/cities/detect', [CityController::class, 'detect']);
+    Route::get('/location/autocomplete', [CityController::class, 'autocomplete']);
 
     // Public Restaurant Discovery & Menu endpoints
     Route::get('/categories', [RestaurantController::class, 'categories']);
     Route::get('/restaurants', [RestaurantController::class, 'index']);
     Route::get('/restaurants/{identifier}', [RestaurantController::class, 'show']);
 
-    // Public Authentication endpoints
+    // Public Authentication endpoints (Customers only; restaurants registered via Super Admin only)
     Route::post('/auth/register', [AuthController::class, 'register']);
     Route::post('/auth/login', [AuthController::class, 'login']);
 
-    // Protected Customer endpoints (Laravel Sanctum)
+    // Protected endpoints (Laravel Sanctum)
     Route::middleware('auth:sanctum')->group(function () {
         // Profile & Session
         Route::post('/auth/logout', [AuthController::class, 'logout']);
@@ -50,5 +83,75 @@ Route::prefix('v1')->group(function () {
 
         // Payments & COD History
         Route::get('/payments', [PaymentController::class, 'index']);
+
+        // Vendor / Restaurant Portal endpoints
+        Route::prefix('vendor')->group(function () {
+            Route::get('/dashboard', [VendorDashboardController::class, 'index']);
+            Route::get('/restaurant', [VendorRestaurantController::class, 'show']);
+            Route::put('/restaurant', [VendorRestaurantController::class, 'update']);
+            Route::patch('/restaurant/status', [VendorRestaurantController::class, 'toggleStatus']);
+            Route::put('/restaurant/hours', [VendorRestaurantController::class, 'updateHours']);
+            Route::put('/restaurant/payments', [VendorRestaurantController::class, 'updatePayments']);
+            Route::post('/upload', [VendorRestaurantController::class, 'uploadImage']);
+
+            Route::get('/menu', [VendorMenuController::class, 'index']);
+            Route::post('/categories', [VendorMenuController::class, 'storeCategory']);
+            Route::delete('/categories/{category}', [VendorMenuController::class, 'destroyCategory']);
+            Route::post('/items', [VendorMenuController::class, 'storeItem']);
+            Route::put('/items/{item}', [VendorMenuController::class, 'updateItem']);
+            Route::patch('/items/{item}/toggle', [VendorMenuController::class, 'toggleItem']);
+            Route::delete('/items/{item}', [VendorMenuController::class, 'destroyItem']);
+
+            Route::get('/orders', [VendorOrderController::class, 'index']);
+            Route::get('/orders/{order}', [VendorOrderController::class, 'show']);
+            Route::patch('/orders/{order}/status', [VendorOrderController::class, 'updateStatus']);
+            Route::post('/orders/{order}/invoice', [VendorOrderController::class, 'createInvoice']);
+            Route::post('/orders/{order}/invoice/send', [VendorOrderController::class, 'sendInvoice']);
+            Route::get('/orders/{order}/invoice/html', [VendorOrderController::class, 'invoiceHtml']);
+
+            Route::get('/ads', [VendorAdController::class, 'index']);
+            Route::post('/ads', [VendorAdController::class, 'store']);
+            Route::put('/ads/{ad}', [VendorAdController::class, 'update']);
+            Route::patch('/ads/{ad}/toggle', [VendorAdController::class, 'toggle']);
+            Route::delete('/ads/{ad}', [VendorAdController::class, 'destroy']);
+        });
+
+        // Super Admin Portal endpoints (requires role: admin + granular permissions)
+        Route::prefix('admin')->group(function () {
+            Route::get('/dashboard', [AdminDashboardController::class, 'index']);
+
+            // Live Orders (Ezdash) & Full Order Detail + Edit Items/Driver/Notes
+            Route::get('/live-orders', [AdminLiveOrderController::class, 'index']);
+            Route::get('/orders/{order}', [AdminLiveOrderController::class, 'show']);
+            Route::patch('/orders/{order}/status', [AdminLiveOrderController::class, 'updateStatus']);
+            Route::patch('/orders/{order}/assign-driver', [AdminLiveOrderController::class, 'assignDriver']);
+            Route::post('/orders/{order}/items', [AdminLiveOrderController::class, 'addItem']);
+            Route::delete('/orders/{order}/items/{item}', [AdminLiveOrderController::class, 'removeItem']);
+            Route::patch('/orders/{order}/notes', [AdminLiveOrderController::class, 'updateNotes']);
+
+            // Restaurants Registration & Subscriptions (Super Admin Only)
+            Route::get('/restaurants', [AdminRestaurantController::class, 'index']);
+            Route::post('/restaurants', [AdminRestaurantController::class, 'store']);
+            Route::patch('/restaurants/{restaurant}', [AdminRestaurantController::class, 'update']);
+
+            // Advertisements Approval Workflow
+            Route::get('/ads', [AdminAdController::class, 'index']);
+            Route::patch('/ads/{ad}/review', [AdminAdController::class, 'review']);
+
+            // Global Settings (Open/Close Orders + Reason)
+            Route::get('/settings', [AdminManagementController::class, 'getSettings']);
+            Route::put('/settings/orders-status', [AdminManagementController::class, 'updateOrdersStatus']);
+
+            // Admins & Permissions Management
+            Route::get('/admins', [AdminManagementController::class, 'listAdmins']);
+            Route::post('/admins', [AdminManagementController::class, 'storeAdmin']);
+            Route::patch('/admins/{user}', [AdminManagementController::class, 'updateAdmin']);
+
+            // Drivers & Customers
+            Route::get('/drivers', [AdminManagementController::class, 'listDrivers']);
+            Route::post('/drivers', [AdminManagementController::class, 'storeDriver']);
+            Route::patch('/drivers/{user}/toggle-online', [AdminManagementController::class, 'toggleDriverOnline']);
+            Route::get('/customers', [AdminManagementController::class, 'listCustomers']);
+        });
     });
 });

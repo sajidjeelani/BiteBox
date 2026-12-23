@@ -17,6 +17,8 @@ class OrderItemResource extends JsonResource
             'quantity' => (int) $this->quantity,
             'total_price' => (float) $this->total_price,
             'special_instructions' => $this->special_instructions,
+            'selected_options' => $this->selected_options ?? [],
+            'unavailable_action' => $this->unavailable_action ?? 'remove_item',
         ];
     }
 }

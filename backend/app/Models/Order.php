@@ -12,6 +12,37 @@ class Order extends Model
 {
     use HasFactory;
 
+    /**
+     * Canonical order statuses shared across Customer, Vendor, Rider, and Super Admin portals.
+     */
+    public const STATUSES = [
+        'pending',
+        'confirmed',
+        'preparing',
+        'ready_for_pickup',
+        'out_for_delivery',
+        'delivered',
+        'cancelled',
+    ];
+
+    public const ACTIVE_STATUSES = [
+        'pending',
+        'confirmed',
+        'preparing',
+        'ready_for_pickup',
+        'out_for_delivery',
+    ];
+
+    public const STATUS_LABELS = [
+        'pending' => 'Pending',
+        'confirmed' => 'Confirmed',
+        'preparing' => 'Preparing',
+        'ready_for_pickup' => 'Ready for Pickup',
+        'out_for_delivery' => 'Out for Delivery',
+        'delivered' => 'Delivered',
+        'cancelled' => 'Cancelled',
+    ];
+
     protected $fillable = [
         'order_number',
         'customer_id',
@@ -29,15 +60,22 @@ class Order extends Model
         'delivery_longitude',
         'subtotal',
         'delivery_fee',
+        'delivery_mode',
         'discount_amount',
         'tax_amount',
         'total_amount',
         'payment_method',
         'payment_status',
         'status',
+        'estimated_prep_minutes',
         'customer_notes',
+        'invoice_number',
+        'invoice_notes',
+        'invoiced_at',
+        'invoice_sent_at',
         'cancellation_reason',
         'placed_at',
+        'pickup_time',
         'delivered_at',
         'cancelled_at',
     ];
@@ -52,7 +90,11 @@ class Order extends Model
             'discount_amount' => 'decimal:2',
             'tax_amount' => 'decimal:2',
             'total_amount' => 'decimal:2',
+            'estimated_prep_minutes' => 'integer',
+            'invoiced_at' => 'datetime',
+            'invoice_sent_at' => 'datetime',
             'placed_at' => 'datetime',
+            'pickup_time' => 'datetime',
             'delivered_at' => 'datetime',
             'cancelled_at' => 'datetime',
         ];

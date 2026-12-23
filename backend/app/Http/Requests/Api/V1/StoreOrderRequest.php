@@ -25,6 +25,9 @@ class StoreOrderRequest extends BaseApiFormRequest
             'items.*.menu_item_id' => ['required', 'integer', 'exists:menu_items,id'],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:50'],
             'items.*.special_instructions' => ['nullable', 'string', 'max:255'],
+            'items.*.selected_option_ids' => ['nullable', 'array'],
+            'items.*.selected_option_ids.*' => ['integer', 'exists:menu_item_options,id'],
+            'items.*.unavailable_action' => ['nullable', 'in:remove_item,cancel_order,call_me'],
         ];
     }
 

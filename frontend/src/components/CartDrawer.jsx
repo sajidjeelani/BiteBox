@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { X, Plus, Minus, Trash2, ShoppingBag, ArrowRight } from 'lucide-react';
 import { useCart } from '../context/CartContext';
+import { UNAVAILABLE_ACTION_LABELS } from './ItemCustomizationModal';
 
 export default function CartDrawer() {
   const {
@@ -82,13 +83,23 @@ export default function CartDrawer() {
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex-1">
                         <p className="text-sm font-semibold text-slate-900">{item.name}</p>
+                        {item.selected_options?.length > 0 && (
+                          <p className="mt-0.5 text-xs text-slate-500">
+                            {item.selected_options.map((o) => o.name).join(', ')}
+                          </p>
+                        )}
                         {item.special_instructions && (
                           <p className="mt-0.5 text-xs italic text-slate-500">
                             Note: {item.special_instructions}
                           </p>
                         )}
+                        {item.unavailable_action && item.unavailable_action !== 'remove_item' && (
+                          <p className="mt-0.5 text-[11px] text-amber-700">
+                            If unavailable: {UNAVAILABLE_ACTION_LABELS[item.unavailable_action]}
+                          </p>
+                        )}
                         <p className="mt-1 text-sm font-semibold text-orange-600">
-                          PKR {(item.unit_price * item.quantity).toLocaleString()}
+                          Rs. {(item.unit_price * item.quantity).toLocaleString()}
                         </p>
                       </div>
                       <div className="flex items-center gap-1.5">
@@ -128,21 +139,21 @@ export default function CartDrawer() {
             <div className="space-y-1.5 text-sm">
               <div className="flex justify-between text-slate-600">
                 <span>Subtotal</span>
-                <span>PKR {subtotal.toLocaleString()}</span>
+                <span>Rs. {subtotal.toLocaleString()}</span>
               </div>
               <div className="flex justify-between text-slate-600">
                 <span>Delivery fee</span>
-                <span>PKR {deliveryFee.toLocaleString()}</span>
+                <span>Rs. {deliveryFee.toLocaleString()}</span>
               </div>
               <div className="flex justify-between border-t border-slate-200 pt-2 text-base font-bold text-slate-900">
                 <span>Total (COD)</span>
-                <span>PKR {total.toLocaleString()}</span>
+                <span>Rs. {total.toLocaleString()}</span>
               </div>
             </div>
 
             {!meetsMinimum && (
               <p className="mt-2 rounded-lg bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-700">
-                Add PKR {(minOrder - subtotal).toLocaleString()} more to reach the minimum order of PKR{' '}
+                Add Rs. {(minOrder - subtotal).toLocaleString()} more to reach the minimum order of Rs.{' '}
                 {minOrder.toLocaleString()}.
               </p>
             )}

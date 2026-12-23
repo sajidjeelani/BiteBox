@@ -62,7 +62,10 @@ class RestaurantService
                 'city',
                 'primaryBranch',
                 'menuCategories' => fn ($q) => $q->where('is_active', true)->orderBy('sort_order'),
-                'menuCategories.items' => fn ($q) => $q->where('is_available', true)->orderBy('sort_order'),
+                'menuCategories.items' => fn ($q) => $q->where('is_available', true)->where('is_blocked', false)->orderBy('sort_order'),
+                'menuCategories.items.optionGroups' => fn ($q) => $q->orderBy('sort_order'),
+                'menuCategories.items.optionGroups.options' => fn ($q) => $q->where('is_available', true)->orderBy('sort_order'),
+                'approvedAds',
             ])
             ->where('is_active', true);
 

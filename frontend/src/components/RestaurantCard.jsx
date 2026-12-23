@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Star, Clock, Bike, Utensils, Check, ArrowRight, MapPin } from 'lucide-react';
+import { getRestaurantBanner } from '../utils/foodImages';
 
 const BANNER_PALETTES = [
   'from-orange-500 via-orange-600 to-amber-500',
@@ -10,8 +12,10 @@ const BANNER_PALETTES = [
 ];
 
 export default function RestaurantCard({ restaurant, index = 0 }) {
+  const [imgError, setImgError] = useState(false);
   const palette = BANNER_PALETTES[index % BANNER_PALETTES.length];
   const deliveryMins = Number(restaurant.estimated_delivery_minutes || 30);
+  const bannerSrc = getRestaurantBanner(restaurant);
 
   return (
     <Link
@@ -20,10 +24,11 @@ export default function RestaurantCard({ restaurant, index = 0 }) {
     >
       {/* Image Header */}
       <div className="relative h-44 w-full overflow-hidden">
-        {restaurant.banner_url ? (
+        {bannerSrc && !imgError ? (
           <img
-            src={restaurant.banner_url}
+            src={bannerSrc}
             alt={restaurant.name}
+            onError={() => setImgError(true)}
             className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
           />
         ) : (
@@ -32,7 +37,7 @@ export default function RestaurantCard({ restaurant, index = 0 }) {
           </div>
         )}
 
-        <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/45 to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/50 to-transparent" />
 
         {/* Top-left badges */}
         <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
@@ -104,7 +109,7 @@ export default function RestaurantCard({ restaurant, index = 0 }) {
         </div>
 
         {/* Footer divider */}
-        <div className="mt-auto flex items-center justify-between border-t border-slate-100 pt-3.5 mt-4">
+        <div className="mt-auto mt-4 flex items-center justify-between border-t border-slate-100 pt-3.5">
           <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-600">
             <Check className="h-3.5 w-3.5 stroke-[2.5]" />
             Exact Menu Prices

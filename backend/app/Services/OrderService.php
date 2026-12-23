@@ -30,15 +30,14 @@ class OrderService
                 ]);
             }
 
-            // Resolve delivery address (saved address or inline new address)
             $addressSnapshot = $this->resolveAddress($customer, $restaurant->city_id, $data);
 
-            // Validate & calculate items from DB prices (never trust client totals)
             $subtotal = 0.0;
             $preparedItems = [];
 
             foreach ($data['items'] as $entry) {
-                $menuItem = MenuItem::where('id', $entry['menu_item_id'])
+                $menuItem = MenuItem::with(['optionGroups.options'])
+                    ->where('id', $entry['menu_item_id'])
                     ->where('restaurant_id', $restaurant->id)
                     ->where('is_available', true)
                     ->first();
@@ -49,8 +48,35 @@ class OrderService
                     ]);
                 }
 
+                $selectedIds = array_map('intval', $entry['selected_option_ids'] ?? []);
+                $selectedSnapshots = [];
+                $optionsDelta = 0.0;
+
+                foreach ($menuItem->optionGroups as $group) {
+                    $validOptions = $group->options->where('is_available', true);
+                    $chosen = $validOptions->whereIn('id', $selectedIds);
+
+                    if ($group->is_required && $chosen->count() < max(1, (int) $group->min_selections)) {
+                        throw ValidationException::withMessages([
+                            'items' => ["Please select an option for \"{$group->name}\" on {$menuItem->name}."],
+                        ]);
+                    }
+
+                    foreach ($chosen as $opt) {
+                        $delta = (float) $opt->price_delta;
+                        $optionsDelta += $delta;
+                        $selectedSnapshots[] = [
+                            'option_id' => $opt->id,
+                            'group_name' => $group->name,
+                            'name' => $opt->name,
+                            'price_delta' => $delta,
+                        ];
+                    }
+                }
+
                 $qty = (int) $entry['quantity'];
-                $unitPrice = (float) ($menuItem->discount_price ?? $menuItem->price);
+                $basePrice = (float) ($menuItem->discount_price ?? $menuItem->price);
+                $unitPrice = round($basePrice + $optionsDelta, 2);
                 $lineTotal = round($unitPrice * $qty, 2);
                 $subtotal += $lineTotal;
 
@@ -61,6 +87,8 @@ class OrderService
                     'quantity' => $qty,
                     'total_price' => $lineTotal,
                     'special_instructions' => $entry['special_instructions'] ?? null,
+                    'selected_options' => $selectedSnapshots,
+                    'unavailable_action' => $entry['unavailable_action'] ?? 'remove_item',
                 ];
             }
 

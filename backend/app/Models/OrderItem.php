@@ -18,6 +18,8 @@ class OrderItem extends Model
         'quantity',
         'total_price',
         'special_instructions',
+        'selected_options',
+        'unavailable_action',
     ];
 
     protected function casts(): array
@@ -26,6 +28,7 @@ class OrderItem extends Model
             'unit_price' => 'decimal:2',
             'quantity' => 'integer',
             'total_price' => 'decimal:2',
+            'selected_options' => 'array',
         ];
     }
 

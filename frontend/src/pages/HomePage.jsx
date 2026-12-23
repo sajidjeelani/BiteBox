@@ -22,6 +22,33 @@ import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import RestaurantCard from '../components/RestaurantCard';
+import { getDishImage, HERO_BANNER_IMAGE } from '../utils/foodImages';
+
+function DishCardImage({ item, restaurant, idx }) {
+  const [imgError, setImgError] = useState(false);
+  const src = getDishImage(item, restaurant);
+  if (!src || imgError) {
+    return (
+      <div
+        className={`flex h-full items-center justify-center ${
+          idx % 2 === 0
+            ? 'bg-gradient-to-br from-orange-500 to-amber-400'
+            : 'bg-gradient-to-br from-rose-500 to-orange-400'
+        }`}
+      >
+        <Utensils className="h-10 w-10 text-white/80" />
+      </div>
+    );
+  }
+  return (
+    <img
+      src={src}
+      alt={item.name}
+      onError={() => setImgError(true)}
+      className="h-full w-full object-cover"
+    />
+  );
+}
 
 const HERO_SLIDES = (cityName, deliveryFee) => [
   {
@@ -63,6 +90,7 @@ export default function HomePage({ location, globalSearch = '', onGlobalSearchCh
   const slides = HERO_SLIDES(cityName, defaultFee);
 
   const [slideIndex, setSlideIndex] = useState(0);
+  const [heroImgError, setHeroImgError] = useState(false);
   const [restaurants, setRestaurants] = useState([]);
   const [topDishes, setTopDishes] = useState([]);
   const [pastOrders, setPastOrders] = useState([]);
@@ -75,7 +103,6 @@ export default function HomePage({ location, globalSearch = '', onGlobalSearchCh
 
   const dishesScrollRef = useRef(null);
 
-  // Load categories for active city
   useEffect(() => {
     const cityId = location.selectedCity?.id;
     api
@@ -84,7 +111,6 @@ export default function HomePage({ location, globalSearch = '', onGlobalSearchCh
       .catch(() => setCategories([]));
   }, [location.selectedCity?.id]);
 
-  // Load restaurants from API with live search/category filters
   useEffect(() => {
     let active = true;
     setLoading(true);
@@ -112,7 +138,6 @@ export default function HomePage({ location, globalSearch = '', onGlobalSearchCh
     };
   }, [location.selectedCity?.id, globalSearch, activeCategory, featuredOnly]);
 
-  // Load top dishes from restaurants for "Most Ordered Food Across {City}" carousel
   useEffect(() => {
     let active = true;
     const cityId = location.selectedCity?.id;
@@ -143,7 +168,6 @@ export default function HomePage({ location, globalSearch = '', onGlobalSearchCh
     };
   }, [location.selectedCity?.id]);
 
-  // Load authenticated user's past orders for "Order Again" strip
   useEffect(() => {
     if (!isAuthenticated) {
       setPastOrders([]);
@@ -188,18 +212,23 @@ export default function HomePage({ location, globalSearch = '', onGlobalSearchCh
   return (
     <div className="bg-slate-50 pb-14">
       <div className="mx-auto max-w-7xl space-y-8 px-4 pt-5 sm:px-6">
-        {/* 1. Dark Hero Carousel Banner */}
-        <section className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-slate-950 via-slate-900 to-orange-950 px-6 py-12 text-white shadow-lg sm:px-12 sm:py-16">
-          <div className="pointer-events-none absolute -right-16 -top-16 h-72 w-72 rounded-full bg-orange-500/20 blur-3xl" />
-          <div className="pointer-events-none absolute bottom-0 right-10 hidden h-full w-1/3 items-center justify-center opacity-20 md:flex">
-            <Utensils className="h-56 w-56 text-orange-300" />
-          </div>
+        {/* 1. Dark Hero Carousel Banner with BBQ photography overlay */}
+        <section className="relative overflow-hidden rounded-3xl bg-slate-950 px-6 py-12 text-white shadow-lg sm:px-12 sm:py-16">
+          {!heroImgError && (
+            <img
+              src={HERO_BANNER_IMAGE}
+              alt="BBQ Grill"
+              onError={() => setHeroImgError(true)}
+              className="pointer-events-none absolute inset-y-0 right-0 h-full w-full object-cover opacity-35 grayscale md:w-2/3"
+            />
+          )}
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-slate-950 via-slate-950/90 to-slate-950/40" />
 
           <button
             type="button"
             aria-label="Previous slide"
             onClick={() => setSlideIndex((i) => (i - 1 + slides.length) % slides.length)}
-            className="absolute left-3 top-1/2 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-slate-800/80 text-white transition hover:bg-orange-500 sm:flex"
+            className="absolute left-3 top-1/2 z-20 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-slate-800/80 text-white transition hover:bg-orange-500 sm:flex"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
@@ -207,7 +236,7 @@ export default function HomePage({ location, globalSearch = '', onGlobalSearchCh
             type="button"
             aria-label="Next slide"
             onClick={() => setSlideIndex((i) => (i + 1) % slides.length)}
-            className="absolute right-3 top-1/2 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-slate-800/80 text-white transition hover:bg-orange-500 sm:flex"
+            className="absolute right-3 top-1/2 z-20 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-slate-800/80 text-white transition hover:bg-orange-500 sm:flex"
           >
             <ChevronRight className="h-4 w-4" />
           </button>
@@ -242,7 +271,6 @@ export default function HomePage({ location, globalSearch = '', onGlobalSearchCh
               </span>
             </div>
 
-            {/* Carousel Dots */}
             <div className="mt-7 flex items-center gap-2">
               {slides.map((_, idx) => (
                 <button
@@ -344,24 +372,8 @@ export default function HomePage({ location, globalSearch = '', onGlobalSearchCh
                   key={`${restaurant.id}-${item.id}`}
                   className="flex w-72 shrink-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs transition hover:border-orange-300 hover:shadow-md"
                 >
-                  <div className="relative h-36 bg-gradient-to-br from-orange-500 to-amber-400">
-                    {item.image_url ? (
-                      <img
-                        src={item.image_url}
-                        alt={item.name}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <div
-                        className={`flex h-full items-center justify-center ${
-                          idx % 2 === 0
-                            ? 'bg-gradient-to-br from-orange-500 to-amber-400'
-                            : 'bg-gradient-to-br from-rose-500 to-orange-400'
-                        }`}
-                      >
-                        <Utensils className="h-10 w-10 text-white/80" />
-                      </div>
-                    )}
+                  <div className="relative h-36 overflow-hidden">
+                    <DishCardImage item={item} restaurant={restaurant} idx={idx} />
                     <span className="absolute left-2.5 top-2.5 rounded-full bg-emerald-600 px-2.5 py-0.5 text-[10px] font-bold uppercase text-white">
                       0% Markup
                     </span>
@@ -387,7 +399,7 @@ export default function HomePage({ location, globalSearch = '', onGlobalSearchCh
                       {restaurant.primary_branch?.area || cityName}
                     </p>
 
-                    <div className="mt-auto flex items-end justify-between border-t border-slate-100 pt-3 mt-3">
+                    <div className="mt-auto mt-3 flex items-end justify-between border-t border-slate-100 pt-3">
                       <div>
                         <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">
                           Menu Price
@@ -461,7 +473,7 @@ export default function HomePage({ location, globalSearch = '', onGlobalSearchCh
                   <p className="mt-2 line-clamp-2 text-xs text-slate-600">
                     {(order.items || []).map((i) => `${i.quantity}x ${i.item_name}`).join(', ')}
                   </p>
-                  <div className="mt-auto flex items-center justify-between border-t border-slate-200/80 pt-3 mt-3">
+                  <div className="mt-auto mt-3 flex items-center justify-between border-t border-slate-200/80 pt-3">
                     <div>
                       <p className="text-[10px] text-slate-400">Total Paid</p>
                       <p className="text-sm font-extrabold text-slate-900">
@@ -507,7 +519,6 @@ export default function HomePage({ location, globalSearch = '', onGlobalSearchCh
             </div>
           </div>
 
-          {/* Category + Attribute Filter Chips */}
           <div className="mb-3 flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
             <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1">
               <button

@@ -20,18 +20,29 @@ class Restaurant extends Model
         'description',
         'cuisine_type',
         'phone',
+        'email',
+        'whatsapp',
+        'website',
         'food_authority_license_no',
         'logo_url',
         'banner_url',
         'commission_rate',
         'is_zero_commission',
+        'subscription_plan',
+        'subscription_status',
+        'subscription_ends_at',
         'min_order_amount',
         'delivery_fee',
+        'delivery_mode',
+        'own_delivery_fee',
         'estimated_delivery_minutes',
+        'avg_prep_minutes',
         'rating',
         'total_reviews',
         'is_featured',
         'is_open',
+        'working_hours',
+        'payment_settings',
         'is_active',
     ];
 
@@ -42,11 +53,15 @@ class Restaurant extends Model
             'is_zero_commission' => 'boolean',
             'min_order_amount' => 'decimal:2',
             'delivery_fee' => 'decimal:2',
+            'own_delivery_fee' => 'decimal:2',
             'estimated_delivery_minutes' => 'integer',
+            'avg_prep_minutes' => 'integer',
             'rating' => 'decimal:2',
             'total_reviews' => 'integer',
             'is_featured' => 'boolean',
             'is_open' => 'boolean',
+            'working_hours' => 'array',
+            'payment_settings' => 'array',
             'is_active' => 'boolean',
         ];
     }
@@ -86,8 +101,31 @@ class Restaurant extends Model
         return $this->hasMany(Order::class);
     }
 
+    public function ads(): HasMany
+    {
+        return $this->hasMany(RestaurantAd::class)->latest();
+    }
+
+    public function approvedAds(): HasMany
+    {
+        return $this->hasMany(RestaurantAd::class)
+            ->where('status', 'approved')
+            ->where('is_active', true)
+            ->where(function ($q) {
+                $q->whereNull('starts_at')->orWhereDate('starts_at', '<=', today());
+            })
+            ->where(function ($q) {
+                $q->whereNull('ends_at')->orWhereDate('ends_at', '>=', today());
+            })
+            ->latest();
+    }
+
     public function getEffectiveDeliveryFeeAttribute(): float
     {
+        if ($this->delivery_mode === 'own_delivery' && $this->own_delivery_fee !== null) {
+            return (float) $this->own_delivery_fee;
+        }
+
         if ($this->delivery_fee !== null) {
             return (float) $this->delivery_fee;
         }

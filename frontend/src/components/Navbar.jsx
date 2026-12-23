@@ -1,16 +1,14 @@
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  MapPin,
   ShoppingBag,
   User,
   LogOut,
-  LocateFixed,
   Box,
   Search,
-  ChevronDown,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import AreaSelector from './AreaSelector';
 
 export default function Navbar({ location, globalSearch = '', onGlobalSearchChange }) {
   const { user, isAuthenticated, logout } = useAuth();
@@ -50,38 +48,11 @@ export default function Navbar({ location, globalSearch = '', onGlobalSearchChan
           </div>
         </Link>
 
-        {/* Location Selector Pill */}
-        <div className="hidden items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 shadow-xs md:flex">
-          <MapPin className="h-4 w-4 shrink-0 text-orange-500" />
-          <span className="text-xs text-slate-500">Delivering to:</span>
-          <div className="relative flex items-center">
-            <select
-              aria-label="Select city"
-              value={location.selectedCity?.id || ''}
-              onChange={(e) => location.selectCityById(e.target.value)}
-              className="appearance-none bg-transparent pr-4 text-xs font-bold text-slate-900 outline-none"
-            >
-              {location.cities.map((city) => (
-                <option key={city.id} value={city.id} disabled={!city.is_active}>
-                  {city.name} {!city.is_active ? '(Soon)' : ''}
-                </option>
-              ))}
-            </select>
-            <ChevronDown className="pointer-events-none absolute right-0 h-3.5 w-3.5 text-slate-500" />
-          </div>
-          <button
-            type="button"
-            onClick={location.detectLocation}
-            disabled={location.detecting}
-            title="Detect my location"
-            className="ml-0.5 rounded-full p-1 text-slate-400 transition hover:bg-orange-50 hover:text-orange-600"
-          >
-            <LocateFixed className={`h-3.5 w-3.5 ${location.detecting ? 'animate-spin' : ''}`} />
-          </button>
-        </div>
+        {/* Custom Searchable Sukkur Area Dropdown */}
+        <AreaSelector location={location} />
 
         {/* Global Search Pill */}
-        <div className="hidden max-w-xs flex-1 items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1.5 lg:flex">
+        <div className="hidden max-w-xs flex-1 items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3.5 py-2 lg:flex">
           <Search className="h-4 w-4 shrink-0 text-slate-400" />
           <input
             type="text"
@@ -95,13 +66,33 @@ export default function Navbar({ location, globalSearch = '', onGlobalSearchChan
 
         {/* Right Controls */}
         <div className="flex shrink-0 items-center gap-2">
-          <Link
-            to="/login"
-            className="hidden items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700 transition hover:bg-emerald-100 xl:inline-flex"
-          >
-            <span className="h-2 w-2 rounded-full bg-emerald-500" />
-            Partner with Us (0% Commission)
-          </Link>
+          {user?.role === 'admin' && (
+            <Link
+              to="/admin"
+              className="hidden items-center gap-1.5 rounded-full border border-slate-300 bg-slate-900 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-slate-800 sm:inline-flex"
+            >
+              <span className="h-2 w-2 rounded-full bg-emerald-400" />
+              Admin Portal
+            </Link>
+          )}
+
+          {(user?.role === 'vendor' || user?.role === 'admin') ? (
+            <Link
+              to="/vendor"
+              className="hidden items-center gap-1.5 rounded-full border border-orange-200 bg-orange-50 px-3 py-1.5 text-xs font-bold text-orange-700 transition hover:bg-orange-100 sm:inline-flex"
+            >
+              <span className="h-2 w-2 rounded-full bg-orange-500" />
+              Vendor Portal
+            </Link>
+          ) : (
+            <Link
+              to="/login"
+              className="hidden items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700 transition hover:bg-emerald-100 xl:inline-flex"
+            >
+              <span className="h-2 w-2 rounded-full bg-emerald-500" />
+              Partner with Us (0% Commission)
+            </Link>
+          )}
 
           {isAuthenticated ? (
             <>

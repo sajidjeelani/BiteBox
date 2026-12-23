@@ -13,14 +13,33 @@ class User extends Authenticatable
 {
     use HasApiTokens, HasFactory, Notifiable;
 
+    public const ADMIN_PERMISSIONS = [
+        'dashboard',
+        'live_orders',
+        'orders',
+        'restaurants',
+        'menu',
+        'ads',
+        'customers',
+        'drivers',
+        'admins',
+        'settings',
+        'reports',
+    ];
+
     protected $fillable = [
         'name',
         'email',
         'phone',
         'role',
+        'is_super_admin',
+        'permissions',
         'city_id',
         'avatar_url',
         'is_active',
+        'client_score',
+        'is_online',
+        'phone_verified_at',
         'password',
     ];
 
@@ -33,8 +52,13 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            'phone_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_active' => 'boolean',
+            'is_super_admin' => 'boolean',
+            'permissions' => 'array',
+            'client_score' => 'decimal:2',
+            'is_online' => 'boolean',
         ];
     }
 
@@ -91,5 +115,17 @@ class User extends Authenticatable
     public function isAdmin(): bool
     {
         return $this->role === 'admin';
+    }
+
+    public function hasPermission(string $permission): bool
+    {
+        if (! $this->isAdmin()) {
+            return false;
+        }
+        if ($this->is_super_admin) {
+            return true;
+        }
+        $perms = $this->permissions ?? [];
+        return in_array('*', $perms, true) || in_array($permission, $perms, true);
     }
 }

@@ -27,6 +27,13 @@ class OrderController extends BaseApiController
 
     public function store(StoreOrderRequest $request): JsonResponse
     {
+        $storeStatus = \App\Models\SystemSetting::ordersStatus();
+        if (! $storeStatus['accepting_orders']) {
+            $reason = $storeStatus['close_reason']
+                ?: 'We are temporarily not accepting new orders right now. Please try again shortly.';
+            return $this->errorResponse($reason, ['store_closed' => true, 'close_reason' => $reason], 423);
+        }
+
         $order = $this->orderService->placeCodOrder(
             $request->user(),
             $request->validated()

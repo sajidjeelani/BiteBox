@@ -9,6 +9,11 @@ const EMPTY_CART = {
   items: [],
 };
 
+function buildCartItemKey(menuItemId, optionIds = [], instructions = '', unavailableAction = 'remove_item') {
+  const sortedOpts = [...optionIds].sort((a, b) => a - b).join(',');
+  return `${menuItemId}|${sortedOpts}|${instructions.trim()}|${unavailableAction}`;
+}
+
 export function CartProvider({ children }) {
   const [cart, setCart] = useState(() => {
     try {
@@ -19,54 +24,66 @@ export function CartProvider({ children }) {
     }
   });
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [pendingReplace, setPendingReplace] = useState(null);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(cart));
   }, [cart]);
 
-  const addItem = (restaurant, item, quantity = 1, specialInstructions = '') => {
-    // Single-restaurant cart validation
+  const addItem = (restaurant, item, quantity = 1, specialInstructions = '', extras = {}) => {
+    const selectedOptions = extras.selectedOptions || [];
+    const selectedOptionIds = selectedOptions.map((o) => o.option_id);
+    const unavailableAction = extras.unavailableAction || 'remove_item';
+    const unitPrice = Number(
+      extras.unitPrice ?? item.effective_price ?? item.discount_price ?? item.price
+    );
+
+    const newEntry = {
+      menu_item_id: item.id,
+      name: item.name,
+      unit_price: unitPrice,
+      quantity,
+      special_instructions: specialInstructions.trim(),
+      selected_options: selectedOptions,
+      selected_option_ids: selectedOptionIds,
+      unavailable_action: unavailableAction,
+    };
+
+    const restInfo = {
+      id: restaurant.id,
+      name: restaurant.name,
+      slug: restaurant.slug,
+      delivery_fee: Number(restaurant.delivery_fee || 80),
+      min_order_amount: Number(restaurant.min_order_amount || 0),
+      estimated_delivery_minutes: restaurant.estimated_delivery_minutes || 35,
+    };
+
+    // Single-restaurant cart validation using custom in-app modal (no browser confirm box)
     if (cart.restaurant && cart.restaurant.id !== restaurant.id && cart.items.length > 0) {
-      const confirmed = window.confirm(
-        `Your cart already contains items from ${cart.restaurant.name}. Clear your cart and start a new order from ${restaurant.name}?`
-      );
-      if (!confirmed) return false;
-      setCart({
-        restaurant: {
-          id: restaurant.id,
-          name: restaurant.name,
-          slug: restaurant.slug,
-          delivery_fee: Number(restaurant.delivery_fee || 80),
-          min_order_amount: Number(restaurant.min_order_amount || 0),
-          estimated_delivery_minutes: restaurant.estimated_delivery_minutes || 35,
-        },
-        items: [
-          {
-            menu_item_id: item.id,
-            name: item.name,
-            unit_price: Number(item.effective_price ?? item.discount_price ?? item.price),
-            quantity,
-            special_instructions: specialInstructions.trim(),
-          },
-        ],
+      setPendingReplace({
+        currentRestaurantName: cart.restaurant.name,
+        nextRestaurant: restInfo,
+        newEntry,
       });
-      setIsDrawerOpen(true);
-      return true;
+      return false;
     }
 
+    const newKey = buildCartItemKey(
+      item.id,
+      selectedOptionIds,
+      specialInstructions,
+      unavailableAction
+    );
+
     setCart((prev) => {
-      const restInfo = {
-        id: restaurant.id,
-        name: restaurant.name,
-        slug: restaurant.slug,
-        delivery_fee: Number(restaurant.delivery_fee || 80),
-        min_order_amount: Number(restaurant.min_order_amount || 0),
-        estimated_delivery_minutes: restaurant.estimated_delivery_minutes || 35,
-      };
       const existingIndex = prev.items.findIndex(
-        (i) =>
-          i.menu_item_id === item.id &&
-          (i.special_instructions || '') === specialInstructions.trim()
+        (entry) =>
+          buildCartItemKey(
+            entry.menu_item_id,
+            entry.selected_option_ids || [],
+            entry.special_instructions || '',
+            entry.unavailable_action || 'remove_item'
+          ) === newKey
       );
       let nextItems;
       if (existingIndex > -1) {
@@ -76,22 +93,27 @@ export function CartProvider({ children }) {
             : entry
         );
       } else {
-        nextItems = [
-          ...prev.items,
-          {
-            menu_item_id: item.id,
-            name: item.name,
-            unit_price: Number(item.effective_price ?? item.discount_price ?? item.price),
-            quantity,
-            special_instructions: specialInstructions.trim(),
-          },
-        ];
+        nextItems = [...prev.items, newEntry];
       }
       return { restaurant: restInfo, items: nextItems };
     });
 
     setIsDrawerOpen(true);
     return true;
+  };
+
+  const confirmReplaceCart = () => {
+    if (!pendingReplace) return;
+    setCart({
+      restaurant: pendingReplace.nextRestaurant,
+      items: [pendingReplace.newEntry],
+    });
+    setPendingReplace(null);
+    setIsDrawerOpen(true);
+  };
+
+  const cancelReplaceCart = () => {
+    setPendingReplace(null);
   };
 
   const updateQuantity = (index, delta) => {
@@ -141,6 +163,9 @@ export function CartProvider({ children }) {
           unit_price: Number(i.unit_price),
           quantity: Number(i.quantity),
           special_instructions: i.special_instructions || '',
+          selected_options: i.selected_options || [],
+          selected_option_ids: (i.selected_options || []).map((o) => o.option_id).filter(Boolean),
+          unavailable_action: i.unavailable_action || 'remove_item',
         })),
     });
     setIsDrawerOpen(true);
@@ -162,6 +187,9 @@ export function CartProvider({ children }) {
         total,
         isDrawerOpen,
         setIsDrawerOpen,
+        pendingReplace,
+        confirmReplaceCart,
+        cancelReplaceCart,
         addItem,
         updateQuantity,
         removeItem,

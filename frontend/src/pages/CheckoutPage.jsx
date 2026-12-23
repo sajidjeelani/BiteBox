@@ -4,6 +4,7 @@ import { MapPin, Banknote, LocateFixed, CheckCircle2, ArrowLeft } from 'lucide-r
 import api, { getApiErrorMessage } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import { UNAVAILABLE_ACTION_LABELS } from '../components/ItemCustomizationModal';
 
 export default function CheckoutPage({ location }) {
   const { isAuthenticated, user } = useAuth();
@@ -114,6 +115,8 @@ export default function CheckoutPage({ location }) {
         menu_item_id: item.menu_item_id,
         quantity: item.quantity,
         special_instructions: item.special_instructions || null,
+        selected_option_ids: item.selected_option_ids || [],
+        unavailable_action: item.unavailable_action || 'remove_item',
       })),
     };
 
@@ -288,7 +291,7 @@ export default function CheckoutPage({ location }) {
               <div>
                 <p className="text-sm font-bold text-slate-900">Cash on Delivery (COD)</p>
                 <p className="text-xs text-slate-600">
-                  Pay PKR {total.toLocaleString()} directly to the rider when your order arrives.
+                  Pay Rs. {total.toLocaleString()} directly to the rider when your order arrives.
                 </p>
               </div>
             </div>
@@ -323,12 +326,22 @@ export default function CheckoutPage({ location }) {
                     <p className="font-semibold text-slate-800">
                       {item.quantity}x {item.name}
                     </p>
+                    {item.selected_options?.length > 0 && (
+                      <p className="text-xs text-slate-500">
+                        {item.selected_options.map((o) => o.name).join(', ')}
+                      </p>
+                    )}
                     {item.special_instructions && (
                       <p className="text-xs italic text-slate-400">{item.special_instructions}</p>
                     )}
+                    {item.unavailable_action && item.unavailable_action !== 'remove_item' && (
+                      <p className="text-[11px] text-amber-700">
+                        If unavailable: {UNAVAILABLE_ACTION_LABELS[item.unavailable_action]}
+                      </p>
+                    )}
                   </div>
                   <span className="shrink-0 font-medium text-slate-700">
-                    PKR {(item.unit_price * item.quantity).toLocaleString()}
+                    Rs. {(item.unit_price * item.quantity).toLocaleString()}
                   </span>
                 </li>
               ))}
@@ -337,15 +350,15 @@ export default function CheckoutPage({ location }) {
             <div className="mt-4 space-y-2 border-t border-slate-200 pt-3 text-sm">
               <div className="flex justify-between text-slate-600">
                 <span>Subtotal</span>
-                <span>PKR {subtotal.toLocaleString()}</span>
+                <span>Rs. {subtotal.toLocaleString()}</span>
               </div>
               <div className="flex justify-between text-slate-600">
                 <span>Delivery fee</span>
-                <span>PKR {deliveryFee.toLocaleString()}</span>
+                <span>Rs. {deliveryFee.toLocaleString()}</span>
               </div>
               <div className="flex justify-between border-t border-slate-200 pt-2 text-base font-extrabold text-slate-900">
                 <span>Total Payable (COD)</span>
-                <span>PKR {total.toLocaleString()}</span>
+                <span>Rs. {total.toLocaleString()}</span>
               </div>
             </div>
 
@@ -354,7 +367,7 @@ export default function CheckoutPage({ location }) {
               disabled={submitting}
               className="mt-5 w-full rounded-xl bg-orange-500 px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-orange-600 disabled:bg-slate-300"
             >
-              {submitting ? 'Placing Order...' : `Confirm COD Order (PKR ${total.toLocaleString()})`}
+              {submitting ? 'Placing Order...' : `Confirm COD Order (Rs. ${total.toLocaleString()})`}
             </button>
           </div>
         </div>
