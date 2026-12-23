@@ -1,0 +1,73 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\City;
+use App\Models\User;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
+
+class AuthService
+{
+    public function register(array $data): array
+    {
+        $cityId = $data['city_id'] ?? City::active()->where('slug', 'sukkur')->value('id');
+
+        $user = User::create([
+            'name' => $data['name'],
+            'email' => $data['email'],
+            'phone' => $data['phone'] ?? null,
+            'role' => 'customer',
+            'city_id' => $cityId,
+            'password' => Hash::make($data['password']),
+            'is_active' => true,
+        ]);
+
+        $token = $user->createToken('bitebox-web')->plainTextToken;
+
+        return [
+            'user' => $user->load('city'),
+            'token' => $token,
+        ];
+    }
+
+    public function login(array $data): array
+    {
+        $user = User::where('email', $data['email'])->first();
+
+        if (! $user || ! Hash::check($data['password'], $user->password)) {
+            throw ValidationException::withMessages([
+                'email' => ['The provided credentials are incorrect.'],
+            ]);
+        }
+
+        if (! $user->is_active) {
+            throw ValidationException::withMessages([
+                'email' => ['This account has been deactivated.'],
+            ]);
+        }
+
+        $token = $user->createToken($data['device_name'] ?? 'bitebox-web')->plainTextToken;
+
+        return [
+            'user' => $user->load('city'),
+            'token' => $token,
+        ];
+    }
+
+    public function logout(User $user): void
+    {
+        $user->currentAccessToken()?->delete();
+    }
+
+    public function updateProfile(User $user, array $data): User
+    {
+        $user->update(array_filter([
+            'name' => $data['name'] ?? null,
+            'phone' => $data['phone'] ?? null,
+            'city_id' => $data['city_id'] ?? null,
+        ], fn ($value) => $value !== null));
+
+        return $user->fresh()->load('city');
+    }
+}

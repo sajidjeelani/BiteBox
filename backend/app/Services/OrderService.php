@@ -1,0 +1,243 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\MenuItem;
+use App\Models\Order;
+use App\Models\OrderItem;
+use App\Models\OrderStatusLog;
+use App\Models\Payment;
+use App\Models\Restaurant;
+use App\Models\User;
+use App\Models\UserAddress;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+class OrderService
+{
+    public function placeCodOrder(User $customer, array $data): Order
+    {
+        return DB::transaction(function () use ($customer, $data) {
+            $restaurant = Restaurant::with(['city', 'primaryBranch'])
+                ->where('id', $data['restaurant_id'])
+                ->where('is_active', true)
+                ->firstOrFail();
+
+            if (! $restaurant->is_open) {
+                throw ValidationException::withMessages([
+                    'restaurant_id' => ['This restaurant is currently closed and not accepting orders.'],
+                ]);
+            }
+
+            // Resolve delivery address (saved address or inline new address)
+            $addressSnapshot = $this->resolveAddress($customer, $restaurant->city_id, $data);
+
+            // Validate & calculate items from DB prices (never trust client totals)
+            $subtotal = 0.0;
+            $preparedItems = [];
+
+            foreach ($data['items'] as $entry) {
+                $menuItem = MenuItem::where('id', $entry['menu_item_id'])
+                    ->where('restaurant_id', $restaurant->id)
+                    ->where('is_available', true)
+                    ->first();
+
+                if (! $menuItem) {
+                    throw ValidationException::withMessages([
+                        'items' => ['One or more selected menu items are unavailable or do not belong to this restaurant.'],
+                    ]);
+                }
+
+                $qty = (int) $entry['quantity'];
+                $unitPrice = (float) ($menuItem->discount_price ?? $menuItem->price);
+                $lineTotal = round($unitPrice * $qty, 2);
+                $subtotal += $lineTotal;
+
+                $preparedItems[] = [
+                    'menu_item_id' => $menuItem->id,
+                    'item_name' => $menuItem->name,
+                    'unit_price' => $unitPrice,
+                    'quantity' => $qty,
+                    'total_price' => $lineTotal,
+                    'special_instructions' => $entry['special_instructions'] ?? null,
+                ];
+            }
+
+            if ($subtotal < (float) $restaurant->min_order_amount) {
+                throw ValidationException::withMessages([
+                    'items' => [
+                        'Minimum order amount for ' . $restaurant->name . ' is PKR ' . number_format((float) $restaurant->min_order_amount, 0) . '.',
+                    ],
+                ]);
+            }
+
+            $deliveryFee = (float) ($restaurant->delivery_fee ?? $restaurant->city?->default_delivery_fee ?? 80.00);
+            $discountAmount = 0.00;
+            $taxAmount = 0.00;
+            $totalAmount = round($subtotal + $deliveryFee - $discountAmount + $taxAmount, 2);
+
+            $orderNumber = $this->generateOrderNumber();
+
+            $order = Order::create([
+                'order_number' => $orderNumber,
+                'customer_id' => $customer->id,
+                'restaurant_id' => $restaurant->id,
+                'branch_id' => $restaurant->primaryBranch?->id,
+                'city_id' => $restaurant->city_id,
+                'address_id' => $addressSnapshot['address_id'],
+                'delivery_recipient_name' => $addressSnapshot['recipient_name'],
+                'delivery_phone' => $addressSnapshot['phone'],
+                'delivery_address' => $addressSnapshot['street_address'],
+                'delivery_area' => $addressSnapshot['area'],
+                'delivery_landmark' => $addressSnapshot['landmark'],
+                'delivery_latitude' => $addressSnapshot['latitude'],
+                'delivery_longitude' => $addressSnapshot['longitude'],
+                'subtotal' => $subtotal,
+                'delivery_fee' => $deliveryFee,
+                'discount_amount' => $discountAmount,
+                'tax_amount' => $taxAmount,
+                'total_amount' => $totalAmount,
+                'payment_method' => 'cod',
+                'payment_status' => 'pending',
+                'status' => 'pending',
+                'customer_notes' => $data['customer_notes'] ?? null,
+                'placed_at' => now(),
+            ]);
+
+            foreach ($preparedItems as $itemData) {
+                OrderItem::create(array_merge($itemData, [
+                    'order_id' => $order->id,
+                ]));
+            }
+
+            OrderStatusLog::create([
+                'order_id' => $order->id,
+                'status' => 'pending',
+                'changed_by' => $customer->id,
+                'note' => 'Order placed via Cash on Delivery (COD).',
+                'created_at' => now(),
+            ]);
+
+            Payment::create([
+                'order_id' => $order->id,
+                'user_id' => $customer->id,
+                'payment_method' => 'cod',
+                'status' => 'pending',
+                'amount' => $totalAmount,
+                'currency_code' => $restaurant->city?->currency_code ?? 'PKR',
+                'transaction_reference' => 'COD-' . $orderNumber,
+                'metadata' => [
+                    'source' => 'customer_web_app',
+                ],
+            ]);
+
+            return $order->load(['restaurant', 'city', 'items', 'statusLogs', 'payment']);
+        });
+    }
+
+    public function getCustomerOrders(User $customer, ?string $scope = null): Collection
+    {
+        $query = Order::query()
+            ->with(['restaurant', 'city', 'items', 'statusLogs', 'payment'])
+            ->where('customer_id', $customer->id)
+            ->orderByDesc('placed_at');
+
+        if ($scope === 'active') {
+            $query->active();
+        } elseif ($scope === 'history') {
+            $query->completed();
+        }
+
+        return $query->get();
+    }
+
+    public function getCustomerOrderDetail(User $customer, string $identifier): Order
+    {
+        $query = Order::query()
+            ->with(['restaurant', 'branch', 'city', 'items', 'statusLogs', 'payment'])
+            ->where('customer_id', $customer->id);
+
+        if (is_numeric($identifier)) {
+            return $query->where('id', (int) $identifier)->firstOrFail();
+        }
+
+        return $query->where('order_number', $identifier)->firstOrFail();
+    }
+
+    public function getCustomerPayments(User $customer): Collection
+    {
+        return Payment::query()
+            ->with(['order.restaurant'])
+            ->where('user_id', $customer->id)
+            ->orderByDesc('created_at')
+            ->get();
+    }
+
+    protected function resolveAddress(User $customer, int $cityId, array $data): array
+    {
+        if (! empty($data['address_id'])) {
+            $address = UserAddress::where('id', $data['address_id'])
+                ->where('user_id', $customer->id)
+                ->first();
+
+            if (! $address) {
+                throw ValidationException::withMessages([
+                    'address_id' => ['Selected delivery address was not found.'],
+                ]);
+            }
+
+            return [
+                'address_id' => $address->id,
+                'recipient_name' => $address->recipient_name ?? $customer->name,
+                'phone' => $address->phone ?? $customer->phone ?? '',
+                'street_address' => $address->street_address,
+                'area' => $address->area,
+                'landmark' => $address->landmark,
+                'latitude' => $address->latitude,
+                'longitude' => $address->longitude,
+            ];
+        }
+
+        $newAddress = $data['new_address'] ?? null;
+        if (! $newAddress || empty($newAddress['street_address']) || empty($newAddress['phone'])) {
+            throw ValidationException::withMessages([
+                'address_id' => ['Please select a saved address or provide a new delivery address with phone number.'],
+            ]);
+        }
+
+        $savedAddress = null;
+        if (! empty($newAddress['save_address'])) {
+            $savedAddress = UserAddress::create([
+                'user_id' => $customer->id,
+                'city_id' => $cityId,
+                'label' => $newAddress['label'] ?? 'Home',
+                'recipient_name' => $newAddress['recipient_name'] ?? $customer->name,
+                'phone' => $newAddress['phone'],
+                'street_address' => $newAddress['street_address'],
+                'area' => $newAddress['area'] ?? null,
+                'landmark' => $newAddress['landmark'] ?? null,
+                'latitude' => $newAddress['latitude'] ?? null,
+                'longitude' => $newAddress['longitude'] ?? null,
+                'is_default' => ! $customer->addresses()->exists(),
+            ]);
+        }
+
+        return [
+            'address_id' => $savedAddress?->id,
+            'recipient_name' => $newAddress['recipient_name'] ?? $customer->name,
+            'phone' => $newAddress['phone'],
+            'street_address' => $newAddress['street_address'],
+            'area' => $newAddress['area'] ?? null,
+            'landmark' => $newAddress['landmark'] ?? null,
+            'latitude' => $newAddress['latitude'] ?? null,
+            'longitude' => $newAddress['longitude'] ?? null,
+        ];
+    }
+
+    protected function generateOrderNumber(): string
+    {
+        $lastId = (int) (Order::max('id') ?? 0);
+        return 'BB-' . (10001 + $lastId);
+    }
+}
