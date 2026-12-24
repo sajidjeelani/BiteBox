@@ -40,19 +40,26 @@ export default function VendorOrdersPage() {
   const [notice, setNotice] = useState('');
   const [thermalOrder, setThermalOrder] = useState(null);
 
-  const fetchOrders = async () => {
-    setLoading(true);
+  const fetchOrders = async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const res = await api.get('/vendor/orders');
       setAllOrders(res.data?.data?.orders || []);
       setStatuses(res.data?.data?.statuses || []);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchOrders();
+    fetchOrders(false);
+    const interval = setInterval(() => fetchOrders(true), 4000);
+    const onUpdated = () => fetchOrders(true);
+    window.addEventListener('bitebox:vendor-orders-updated', onUpdated);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('bitebox:vendor-orders-updated', onUpdated);
+    };
   }, []);
 
   const flash = (msg) => {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -13,9 +13,20 @@ import {
   X,
   Power,
   ExternalLink,
+  Bell,
+  BellRing,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useSettings } from '../../context/SettingsContext';
 import api from '../../services/api';
+import {
+  enableLiveAlerts,
+  getNotificationPermission,
+  playOrderSound,
+  playOrderSoundOnce,
+  showWindowsNotification,
+  unlockAudio,
+} from '../../utils/liveAlerts';
 
 const NAV_ITEMS = [
   { to: '/vendor', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -28,11 +39,84 @@ const NAV_ITEMS = [
 
 export default function VendorLayout() {
   const { user, logout, loading } = useAuth();
+  const { settings, formatPrice } = useSettings();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [restaurant, setRestaurant] = useState(null);
   const [togglingStatus, setTogglingStatus] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [notifPerm, setNotifPerm] = useState(getNotificationPermission());
+  const [toasts, setToasts] = useState([]);
+  const seenStatusesRef = useRef(null);
+
+  useEffect(() => {
+    const onAnyClick = () => unlockAudio();
+    window.addEventListener('pointerdown', onAnyClick, { once: true });
+    return () => window.removeEventListener('pointerdown', onAnyClick);
+  }, []);
+
+  // Poll for newly approved (confirmed) orders across all /vendor/* pages without refresh
+  useEffect(() => {
+    if (!user || user.role !== 'vendor') return undefined;
+
+    let active = true;
+    const poll = async () => {
+      try {
+        const res = await api.get('/vendor/orders');
+        if (!active) return;
+        const orders = res.data?.data?.orders || [];
+
+        if (seenStatusesRef.current === null) {
+          seenStatusesRef.current = new Map(orders.map((o) => [o.id, o.status]));
+          return;
+        }
+
+        const newlyApproved = [];
+        for (const o of orders) {
+          const prevStatus = seenStatusesRef.current.get(o.id);
+          // Alert when an order transitions to 'confirmed' (approved by admin) OR appears directly as 'confirmed'
+          if (o.status === 'confirmed' && prevStatus !== 'confirmed') {
+            newlyApproved.push(o);
+          }
+          seenStatusesRef.current.set(o.id, o.status);
+        }
+
+        if (newlyApproved.length > 0) {
+          playOrderSoundOnce(newlyApproved.map((o) => o.id), 'vendor');
+          window.dispatchEvent(new CustomEvent('bitebox:vendor-orders-updated'));
+
+          newlyApproved.slice(0, 3).forEach((o) => {
+            const title = `Order Approved! #${o.order_number}`;
+            const body = `${o.customer_name || 'Customer'} • ${formatPrice(o.total_amount || 0)} — Ready to prepare`;
+            showWindowsNotification(title, body, () => navigate(`/vendor/orders/${o.id}`));
+            const toastId = `${o.id}-${Date.now()}`;
+            setToasts((prev) => [{ id: toastId, orderId: o.id, title, body }, ...prev].slice(0, 4));
+            setTimeout(() => {
+              setToasts((prev) => prev.filter((t) => t.id !== toastId));
+            }, 10000);
+          });
+        }
+      } catch {
+        // silent background retry
+      }
+    };
+
+    poll();
+    const timer = setInterval(poll, 4000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [user, navigate, formatPrice]);
+
+  const handleEnableAlerts = async () => {
+    const perm = await enableLiveAlerts();
+    setNotifPerm(perm);
+    playOrderSound('vendor');
+    if (perm === 'granted') {
+      showWindowsNotification('Kitchen Alerts Enabled', 'You will hear a bell and get Windows alerts when orders are approved.');
+    }
+  };
 
   useEffect(() => {
     if (loading) return;
@@ -40,8 +124,12 @@ export default function VendorLayout() {
       navigate('/login');
       return;
     }
-    if (user.role !== 'vendor' && user.role !== 'admin') {
-      setErrorMsg('Vendor or Admin access required. Restaurants can only be registered from the Super Admin panel.');
+    if (user.role !== 'vendor') {
+      setErrorMsg(
+        user.role === 'admin'
+          ? 'You are signed in as a Super Admin. Use the Admin Portal to manage restaurants, or sign out and log in with a restaurant vendor account.'
+          : 'Vendor access required. Restaurants can only be registered from the Super Admin panel.'
+      );
       return;
     }
 
@@ -88,19 +176,31 @@ export default function VendorLayout() {
           </div>
           <h1 className="text-lg font-extrabold text-slate-900">Vendor Portal Access</h1>
           <p className="mt-2 text-sm text-slate-600">{errorMsg}</p>
-          <div className="mt-6 flex items-center justify-center gap-3">
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+            {user?.role === 'admin' && (
+              <Link
+                to="/admin"
+                className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800"
+              >
+                Go to Admin Portal
+              </Link>
+            )}
             <Link
               to="/"
               className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
             >
               Back to Home
             </Link>
-            <Link
-              to="/login"
+            <button
+              type="button"
+              onClick={async () => {
+                await logout();
+                navigate('/login');
+              }}
               className="rounded-xl bg-orange-500 px-4 py-2 text-xs font-bold text-white hover:bg-orange-600"
             >
               Sign in as Vendor
-            </Link>
+            </button>
           </div>
         </div>
       </div>
@@ -112,11 +212,19 @@ export default function VendorLayout() {
       {/* Brand */}
       <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
         <Link to="/vendor" className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-500 text-white shadow-sm">
-            <Store className="h-5 w-5" />
-          </span>
+          {settings.company_logo_url ? (
+            <img
+              src={settings.company_logo_url}
+              alt={settings.company_name}
+              className="h-9 max-w-[110px] rounded-lg bg-white object-contain px-1.5 py-0.5"
+            />
+          ) : (
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-500 text-white shadow-sm">
+              <Store className="h-5 w-5" />
+            </span>
+          )}
           <div>
-            <p className="text-sm font-extrabold tracking-tight text-white">BiteBox</p>
+            <p className="text-sm font-extrabold tracking-tight text-white">{settings.company_name || 'BiteBox'}</p>
             <p className="text-[10px] font-bold uppercase tracking-wider text-orange-400">
               Restaurant Portal
             </p>
@@ -237,6 +345,26 @@ export default function VendorLayout() {
           </div>
 
           <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={handleEnableAlerts}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition ${
+                notifPerm === 'granted'
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                  : 'border-orange-200 bg-orange-50 text-orange-700 hover:bg-orange-100'
+              }`}
+              title="Enable sound & Windows desktop notifications for approved orders"
+            >
+              {notifPerm === 'granted' ? (
+                <BellRing className="h-3.5 w-3.5" />
+              ) : (
+                <Bell className="h-3.5 w-3.5" />
+              )}
+              <span className="hidden sm:inline">
+                {notifPerm === 'granted' ? 'Alerts ON' : 'Enable Alerts'}
+              </span>
+            </button>
+
             {restaurant && (
               <button
                 type="button"
@@ -259,6 +387,40 @@ export default function VendorLayout() {
           <Outlet context={{ restaurant, setRestaurant }} />
         </main>
       </div>
+
+      {/* Floating In-App Approved Order Toasts */}
+      {toasts.length > 0 && (
+        <div className="fixed right-4 top-16 z-50 flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2">
+          {toasts.map((t) => (
+            <div
+              key={t.id}
+              className="flex items-start gap-2.5 rounded-2xl border border-emerald-200 bg-white p-3.5 shadow-xl"
+            >
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white">
+                <BellRing className="h-4 w-4 animate-bounce" />
+              </span>
+              <div className="min-w-0 flex-1 text-xs">
+                <p className="font-extrabold text-slate-900">{t.title}</p>
+                <p className="mt-0.5 text-[11px] text-slate-600">{t.body}</p>
+                <Link
+                  to={`/vendor/orders/${t.orderId}`}
+                  onClick={() => setToasts((prev) => prev.filter((x) => x.id !== t.id))}
+                  className="mt-1.5 inline-block text-[11px] font-bold text-emerald-700 hover:underline"
+                >
+                  Open Order →
+                </Link>
+              </div>
+              <button
+                type="button"
+                onClick={() => setToasts((prev) => prev.filter((x) => x.id !== t.id))}
+                className="text-slate-400 hover:text-slate-600"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

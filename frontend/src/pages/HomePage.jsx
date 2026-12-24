@@ -22,6 +22,7 @@ import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import RestaurantCard from '../components/RestaurantCard';
+import ItemCustomizationModal from '../components/ItemCustomizationModal';
 import { getDishImage, HERO_BANNER_IMAGE } from '../utils/foodImages';
 
 function DishCardImage({ item, restaurant, idx }) {
@@ -100,6 +101,7 @@ export default function HomePage({ location, globalSearch = '', onGlobalSearchCh
   const [topRatedOnly, setTopRatedOnly] = useState(false);
   const [featuredOnly, setFeaturedOnly] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [selectedDish, setSelectedDish] = useState(null);
 
   const dishesScrollRef = useRef(null);
 
@@ -410,7 +412,13 @@ export default function HomePage({ location, globalSearch = '', onGlobalSearchCh
                       </div>
                       <button
                         type="button"
-                        onClick={() => addItem(restaurant, item, 1, '')}
+                        onClick={() => {
+                          if ((item.option_groups || []).length > 0) {
+                            setSelectedDish({ restaurant, item });
+                          } else {
+                            addItem(restaurant, item, 1, '');
+                          }
+                        }}
                         className="inline-flex items-center gap-1 rounded-full bg-orange-500 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-orange-600"
                       >
                         <Plus className="h-3.5 w-3.5" />
@@ -631,6 +639,28 @@ export default function HomePage({ location, globalSearch = '', onGlobalSearchCh
           )}
         </section>
       </div>
+
+      {/* Food Customization Modal (for dishes with required/optional choices) */}
+      <ItemCustomizationModal
+        item={selectedDish?.item || null}
+        restaurant={selectedDish?.restaurant || null}
+        onClose={() => setSelectedDish(null)}
+        onAdd={({
+          restaurant: targetRest,
+          item,
+          quantity,
+          specialInstructions,
+          selectedOptions,
+          unavailableAction,
+          unitPrice,
+        }) => {
+          addItem(targetRest, item, quantity, specialInstructions, {
+            selectedOptions,
+            unavailableAction,
+            unitPrice,
+          });
+        }}
+      />
     </div>
   );
 }

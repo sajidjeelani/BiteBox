@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\V1\AddressController;
 use App\Http\Controllers\Api\V1\Admin\AdminAdController;
 use App\Http\Controllers\Api\V1\Admin\AdminDashboardController;
+use App\Http\Controllers\Api\V1\Admin\AdminDriverController;
 use App\Http\Controllers\Api\V1\Admin\AdminLiveOrderController;
 use App\Http\Controllers\Api\V1\Admin\AdminManagementController;
 use App\Http\Controllers\Api\V1\Admin\AdminRestaurantController;
@@ -36,6 +37,17 @@ Route::prefix('v1')->group(function () {
         'data' => SystemSetting::ordersStatus(),
         'errors' => null,
     ]));
+
+    // Public business settings (applied across Website, Admin, and Vendor portals)
+    Route::get('/business-settings', fn () => response()->json([
+        'success' => true,
+        'message' => 'Business settings retrieved.',
+        'data' => SystemSetting::businessSettings(),
+        'errors' => null,
+    ]));
+
+    // Public rider / deliveryman join application (requires NIC, Licence, live camera photo)
+    Route::post('/driver-requests', [AdminDriverController::class, 'submitJoinRequest']);
 
     // Shared canonical order statuses (used by Customer, Vendor, Rider, and Super Admin portals)
     Route::get('/order-statuses', fn () => response()->json([
@@ -84,7 +96,7 @@ Route::prefix('v1')->group(function () {
         // Payments & COD History
         Route::get('/payments', [PaymentController::class, 'index']);
 
-        // Vendor / Restaurant Portal endpoints
+        // Vendor / Restaurant Portal endpoints (strictly vendor role only)
         Route::prefix('vendor')->group(function () {
             Route::get('/dashboard', [VendorDashboardController::class, 'index']);
             Route::get('/restaurant', [VendorRestaurantController::class, 'show']);
@@ -120,7 +132,7 @@ Route::prefix('v1')->group(function () {
         Route::prefix('admin')->group(function () {
             Route::get('/dashboard', [AdminDashboardController::class, 'index']);
 
-            // Live Orders (Ezdash) & Full Order Detail + Edit Items/Driver/Notes
+            // Live Orders & Full Order Detail + Edit Items/Driver/Notes
             Route::get('/live-orders', [AdminLiveOrderController::class, 'index']);
             Route::get('/orders/{order}', [AdminLiveOrderController::class, 'show']);
             Route::patch('/orders/{order}/status', [AdminLiveOrderController::class, 'updateStatus']);
@@ -138,19 +150,27 @@ Route::prefix('v1')->group(function () {
             Route::get('/ads', [AdminAdController::class, 'index']);
             Route::patch('/ads/{ad}/review', [AdminAdController::class, 'review']);
 
-            // Global Settings (Open/Close Orders + Reason)
+            // Global Settings (Business Setup + Open/Close Orders + Branding Upload)
             Route::get('/settings', [AdminManagementController::class, 'getSettings']);
+            Route::put('/settings/business', [AdminManagementController::class, 'updateBusinessSettings']);
+            Route::post('/settings/upload', [AdminManagementController::class, 'uploadBranding']);
             Route::put('/settings/orders-status', [AdminManagementController::class, 'updateOrdersStatus']);
 
-            // Admins & Permissions Management
+            // Admins & Permissions Management (strict account isolation)
             Route::get('/admins', [AdminManagementController::class, 'listAdmins']);
             Route::post('/admins', [AdminManagementController::class, 'storeAdmin']);
             Route::patch('/admins/{user}', [AdminManagementController::class, 'updateAdmin']);
 
-            // Drivers & Customers
-            Route::get('/drivers', [AdminManagementController::class, 'listDrivers']);
-            Route::post('/drivers', [AdminManagementController::class, 'storeDriver']);
-            Route::patch('/drivers/{user}/toggle-online', [AdminManagementController::class, 'toggleDriverOnline']);
+            // Deliveryman (Join Requests, Add New, List, Detail, Reviews)
+            Route::get('/driver-requests', [AdminDriverController::class, 'listRequests']);
+            Route::patch('/driver-requests/{joinRequest}/review', [AdminDriverController::class, 'reviewRequest']);
+            Route::get('/drivers', [AdminDriverController::class, 'index']);
+            Route::get('/drivers/{user}', [AdminDriverController::class, 'show']);
+            Route::post('/drivers', [AdminDriverController::class, 'store']);
+            Route::patch('/drivers/{user}/toggle-online', [AdminDriverController::class, 'toggleOnline']);
+            Route::get('/driver-reviews', [AdminDriverController::class, 'reviews']);
+
+            // Customers
             Route::get('/customers', [AdminManagementController::class, 'listCustomers']);
         });
     });

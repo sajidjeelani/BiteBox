@@ -20,15 +20,94 @@ class AdminManagementController extends BaseAdminController
 
         return $this->successResponse([
             'store_status' => SystemSetting::ordersStatus(),
-            'bitebox_contact' => [
-                'name' => config('bitebox.name'),
-                'tagline' => config('bitebox.tagline'),
-                'phone' => config('bitebox.phone'),
-                'email' => config('bitebox.email'),
-                'website' => config('bitebox.website'),
-                'address' => config('bitebox.address'),
-            ],
+            'business' => SystemSetting::businessSettings(),
         ], 'Settings retrieved.');
+    }
+
+    public function updateBusinessSettings(Request $request): JsonResponse
+    {
+        if ($denied = $this->ensureAdmin($request, 'settings')) {
+            return $denied;
+        }
+
+        $data = $request->validate([
+            // Company Information
+            'company_name' => 'required|string|max:120',
+            'company_tagline' => 'nullable|string|max:180',
+            'company_email' => 'nullable|email|max:160',
+            'company_phone' => 'nullable|string|max:50',
+            'company_whatsapp' => 'nullable|string|max:50',
+            'company_country' => 'nullable|string|max:100',
+            'company_address' => 'nullable|string|max:300',
+            'company_website' => 'nullable|string|max:200',
+            'company_latitude' => 'nullable|string|max:40',
+            'company_longitude' => 'nullable|string|max:40',
+            'company_logo_url' => 'nullable|string|max:500',
+            'company_favicon_url' => 'nullable|string|max:500',
+            'receipt_footer' => 'nullable|string|max:300',
+
+            // General Settings
+            'timezone' => 'nullable|string|max:80',
+            'time_format' => 'nullable|in:12h,24h',
+            'currency_code' => 'nullable|string|max:12',
+            'currency_symbol' => 'nullable|string|max:12',
+            'currency_position' => 'nullable|in:left,right',
+            'decimal_digits' => 'nullable|integer|min:0|max:4',
+            'copyright_text' => 'nullable|string|max:250',
+            'cookies_text' => 'nullable|string|max:500',
+            'cookies_enabled' => 'nullable|boolean',
+
+            // Business Rule Settings
+            'default_commission_pct' => 'nullable|numeric|min:0|max:100',
+            'delivery_commission_pct' => 'nullable|numeric|min:0|max:100',
+            'free_delivery_over_enabled' => 'nullable|boolean',
+            'free_delivery_over_amount' => 'nullable|numeric|min:0',
+            'free_delivery_distance_enabled' => 'nullable|boolean',
+            'free_delivery_distance_km' => 'nullable|numeric|min:0',
+            'veg_nonveg_enabled' => 'nullable|boolean',
+            'commission_model_enabled' => 'nullable|boolean',
+            'subscription_model_enabled' => 'nullable|boolean',
+            'include_tax_enabled' => 'nullable|boolean',
+            'admin_order_notification_enabled' => 'nullable|boolean',
+            'order_notification_type' => 'nullable|in:firebase,manual',
+            'additional_charge_enabled' => 'nullable|boolean',
+            'additional_charge_name' => 'nullable|string|max:120',
+            'additional_charge_amount' => 'nullable|numeric|min:0',
+            'partial_payment_enabled' => 'nullable|boolean',
+            'partial_payment_method' => 'nullable|in:cod,digital,both',
+            'guest_checkout_enabled' => 'nullable|boolean',
+            'country_picker_enabled' => 'nullable|boolean',
+        ]);
+
+        $saved = SystemSetting::saveBusinessSettings($data);
+
+        return $this->successResponse($saved, 'Business settings saved and applied across BiteBox.');
+    }
+
+    public function uploadBranding(Request $request): JsonResponse
+    {
+        if ($denied = $this->ensureAdmin($request, 'settings')) {
+            return $denied;
+        }
+
+        $request->validate([
+            'file' => 'required|image|mimes:png,jpg,jpeg,webp,ico,svg|max:2048',
+            'type' => 'nullable|in:logo,favicon',
+        ]);
+
+        $file = $request->file('file');
+        $prefix = $request->input('type', 'logo');
+        $dir = public_path('uploads/branding');
+        if (! is_dir($dir)) {
+            mkdir($dir, 0755, true);
+        }
+
+        $filename = $prefix . '_' . time() . '.' . $file->getClientOriginalExtension();
+        $file->move($dir, $filename);
+
+        return $this->successResponse([
+            'url' => url('uploads/branding/' . $filename),
+        ], 'Image uploaded.');
     }
 
     public function updateOrdersStatus(Request $request): JsonResponse
@@ -75,6 +154,10 @@ class AdminManagementController extends BaseAdminController
             return $denied;
         }
 
+        if (! $request->user()->is_super_admin) {
+            return $this->errorResponse('Only a Super Admin can create new admin accounts.', null, 403);
+        }
+
         $data = $request->validate([
             'name' => 'required|string|max:120',
             'email' => 'required|email|unique:users,email',
@@ -107,14 +190,29 @@ class AdminManagementController extends BaseAdminController
             return $denied;
         }
 
+        $actor = $request->user();
+
         if ($user->role !== 'admin') {
             return $this->errorResponse('User is not an admin.', null, 422);
         }
 
+        // Strict account isolation: no admin or super admin can access or modify another admin/super admin account.
+        if (! $actor->is_super_admin) {
+            return $this->errorResponse('Admins cannot modify other admin or Super Admin accounts.', null, 403);
+        }
+
+        if ($user->is_super_admin && $user->id !== $actor->id) {
+            return $this->errorResponse('No one can access or modify another Super Admin account.', null, 403);
+        }
+
+        if ($user->id === $actor->id) {
+            return $this->errorResponse('You cannot modify your own admin role or active status here.', null, 403);
+        }
+
         $data = $request->validate([
-            'is_super_admin' => 'sometimes|boolean',
             'is_active' => 'sometimes|boolean',
             'permissions' => 'sometimes|array',
+            'permissions.*' => 'string',
         ]);
 
         $user->update($data);

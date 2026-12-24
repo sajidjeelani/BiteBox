@@ -8,11 +8,13 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import { useSettings } from '../context/SettingsContext';
 import AreaSelector from './AreaSelector';
 
 export default function Navbar({ location, globalSearch = '', onGlobalSearchChange }) {
   const { user, isAuthenticated, logout } = useAuth();
   const { itemCount, setIsDrawerOpen } = useCart();
+  const { settings } = useSettings();
   const navigate = useNavigate();
 
   const cityName = location.selectedCity?.name || 'Sukkur';
@@ -35,15 +37,25 @@ export default function Navbar({ location, globalSearch = '', onGlobalSearchChan
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-2.5 px-4 py-2.5 sm:px-6 lg:gap-4">
         {/* Brand */}
         <Link to="/" className="flex shrink-0 items-center gap-2.5">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-500 text-white shadow-sm">
-            <Box className="h-5 w-5 stroke-[2.5]" />
-          </span>
+          {settings.company_logo_url ? (
+            <img
+              src={settings.company_logo_url}
+              alt={settings.company_name}
+              className="h-10 max-w-[140px] object-contain"
+            />
+          ) : (
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-500 text-white shadow-sm">
+              <Box className="h-5 w-5 stroke-[2.5]" />
+            </span>
+          )}
           <div className="leading-tight">
             <span className="block text-xl font-extrabold tracking-tight text-slate-900">
-              Bite<span className="text-orange-500">Box</span>
+              {settings.company_name || 'BiteBox'}
             </span>
             <span className="block text-[9px] font-bold uppercase tracking-wider text-emerald-600">
-              0% Commission • {cityName}
+              {settings.company_tagline
+                ? `${settings.company_tagline} • ${cityName}`
+                : `0% Commission • ${cityName}`}
             </span>
           </div>
         </Link>
@@ -76,7 +88,7 @@ export default function Navbar({ location, globalSearch = '', onGlobalSearchChan
             </Link>
           )}
 
-          {(user?.role === 'vendor' || user?.role === 'admin') ? (
+          {user?.role === 'vendor' && (
             <Link
               to="/vendor"
               className="hidden items-center gap-1.5 rounded-full border border-orange-200 bg-orange-50 px-3 py-1.5 text-xs font-bold text-orange-700 transition hover:bg-orange-100 sm:inline-flex"
@@ -84,7 +96,9 @@ export default function Navbar({ location, globalSearch = '', onGlobalSearchChan
               <span className="h-2 w-2 rounded-full bg-orange-500" />
               Vendor Portal
             </Link>
-          ) : (
+          )}
+
+          {(!user?.role || user?.role === 'customer') && (
             <Link
               to="/login"
               className="hidden items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700 transition hover:bg-emerald-100 xl:inline-flex"

@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { AlertTriangle } from 'lucide-react';
 import { AuthProvider } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
+import { SettingsProvider, useSettings } from './context/SettingsContext';
 import { useLocation } from './hooks/useLocation';
 import api from './services/api';
 import Navbar from './components/Navbar';
@@ -32,9 +33,22 @@ import AdminDriversPage from './pages/admin/AdminDriversPage';
 import AdminAdminsPage from './pages/admin/AdminAdminsPage';
 import AdminCustomersPage from './pages/admin/AdminCustomersPage';
 import AdminSettingsPage from './pages/admin/AdminSettingsPage';
+import AdminDriverRequestsPage from './pages/admin/AdminDriverRequestsPage';
+import AdminAddDriverPage from './pages/admin/AdminAddDriverPage';
+import AdminDriverDetailPage from './pages/admin/AdminDriverDetailPage';
+import AdminDriverReviewsPage from './pages/admin/AdminDriverReviewsPage';
+import BecomeRiderPage from './pages/BecomeRiderPage';
 
 function CustomerLayout({ location, globalSearch, setGlobalSearch, children }) {
+  const { settings } = useSettings();
   const [storeStatus, setStoreStatus] = useState({ accepting_orders: true, close_reason: '' });
+  const [cookiesDismissed, setCookiesDismissed] = useState(() => {
+    try {
+      return localStorage.getItem('bb_cookies_accepted') === '1';
+    } catch {
+      return false;
+    }
+  });
 
   useEffect(() => {
     let active = true;
@@ -76,6 +90,23 @@ function CustomerLayout({ location, globalSearch, setGlobalSearch, children }) {
       <CartConfirmModal />
       <main className="flex-1">{children}</main>
       <Footer location={location} />
+      {settings.cookies_enabled && !cookiesDismissed && (
+        <div className="fixed bottom-4 left-4 right-4 z-50 mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-700 shadow-lg">
+          <p className="flex-1 leading-relaxed">{settings.cookies_text}</p>
+          <button
+            type="button"
+            onClick={() => {
+              try {
+                localStorage.setItem('bb_cookies_accepted', '1');
+              } catch {}
+              setCookiesDismissed(true);
+            }}
+            className="shrink-0 rounded-xl bg-slate-900 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-slate-800"
+          >
+            Yes, Accept
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -94,6 +125,10 @@ function AppShell() {
         <Route path="restaurants" element={<AdminRestaurantsPage />} />
         <Route path="ads" element={<AdminAdsPage />} />
         <Route path="drivers" element={<AdminDriversPage />} />
+        <Route path="drivers/requests" element={<AdminDriverRequestsPage />} />
+        <Route path="drivers/new" element={<AdminAddDriverPage />} />
+        <Route path="drivers/reviews" element={<AdminDriverReviewsPage />} />
+        <Route path="drivers/:id" element={<AdminDriverDetailPage />} />
         <Route path="admins" element={<AdminAdminsPage />} />
         <Route path="customers" element={<AdminCustomersPage />} />
         <Route path="settings" element={<AdminSettingsPage />} />
@@ -155,6 +190,14 @@ function AppShell() {
           </CustomerLayout>
         }
       />
+      <Route
+        path="/become-a-rider"
+        element={
+          <CustomerLayout location={location} globalSearch={globalSearch} setGlobalSearch={setGlobalSearch}>
+            <BecomeRiderPage />
+          </CustomerLayout>
+        }
+      />
     </Routes>
   );
 }
@@ -162,11 +205,13 @@ function AppShell() {
 export default function App() {
   return (
     <BrowserRouter>
-      <AuthProvider>
-        <CartProvider>
-          <AppShell />
-        </CartProvider>
-      </AuthProvider>
+      <SettingsProvider>
+        <AuthProvider>
+          <CartProvider>
+            <AppShell />
+          </CartProvider>
+        </AuthProvider>
+      </SettingsProvider>
     </BrowserRouter>
   );
 }

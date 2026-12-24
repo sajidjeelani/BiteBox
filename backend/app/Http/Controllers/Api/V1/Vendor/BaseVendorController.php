@@ -14,19 +14,7 @@ abstract class BaseVendorController extends BaseApiController
     protected function resolveRestaurant(Request $request): ?Restaurant
     {
         $user = $request->user();
-        if (! $user) {
-            return null;
-        }
-
-        if ($user->isAdmin()) {
-            $id = $request->query('restaurant_id') ?? $request->input('restaurant_id');
-            if ($id) {
-                return Restaurant::with(['city', 'primaryBranch', 'branches'])->find($id);
-            }
-            return Restaurant::with(['city', 'primaryBranch', 'branches'])->first();
-        }
-
-        if (! $user->isVendor()) {
+        if (! $user || ! $user->isVendor()) {
             return null;
         }
 
@@ -38,8 +26,12 @@ abstract class BaseVendorController extends BaseApiController
     protected function denyUnlessVendorOrAdmin(Request $request)
     {
         $user = $request->user();
-        if (! $user || (! $user->isVendor() && ! $user->isAdmin())) {
-            return $this->errorResponse('Vendor or admin access required.', null, 403);
+        if (! $user || ! $user->isVendor()) {
+            return $this->errorResponse(
+                'Vendor account required. Admins should manage restaurants through the Super Admin portal.',
+                null,
+                403
+            );
         }
 
         $restaurant = $this->resolveRestaurant($request);

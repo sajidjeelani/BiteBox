@@ -50,8 +50,8 @@ export default function AdminLiveOrdersPage() {
   const [newItemQty, setNewItemQty] = useState(1);
   const [orderNotesDraft, setOrderNotesDraft] = useState('');
 
-  const loadOrders = async (nextScope = scope) => {
-    setLoading(true);
+  const loadOrders = async (nextScope = scope, silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const res = await api.get('/admin/live-orders', { params: { scope: nextScope } });
       const d = res.data?.data;
@@ -60,12 +60,24 @@ export default function AdminLiveOrdersPage() {
       setCloseReason(d?.store_status?.close_reason || '');
       if (d?.store_status) setStoreStatus(d.store_status);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadOrders(scope);
+    const urlScope = searchParams.get('scope') || 'today';
+    if (urlScope !== scope) setScope(urlScope);
+  }, [searchParams]);
+
+  useEffect(() => {
+    loadOrders(scope, false);
+    const interval = setInterval(() => loadOrders(scope, true), 4000);
+    const onNewOrder = () => loadOrders(scope, true);
+    window.addEventListener('bitebox:admin-orders-updated', onNewOrder);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('bitebox:admin-orders-updated', onNewOrder);
+    };
   }, [scope]);
 
   const flash = (msg) => {
