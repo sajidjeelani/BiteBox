@@ -56,6 +56,7 @@ export default function ProfilePage({ location }) {
     street_address: '',
     area: '',
     landmark: '',
+    is_default: false,
   });
   const [notice, setNotice] = useState('');
 
@@ -99,8 +100,19 @@ export default function ProfilePage({ location }) {
         ...addressForm,
         city_id: location.selectedCity?.id || user?.city_id || null,
       });
-      setAddressForm({ label: 'Home', phone: user?.phone || '', street_address: '', area: '', landmark: '' });
+      setAddressForm({ label: 'Home', phone: user?.phone || '', street_address: '', area: '', landmark: '', is_default: false });
       setNotice('Address added successfully.');
+      loadData();
+    } catch (err) {
+      setNotice(getApiErrorMessage(err));
+    }
+  };
+
+  const handleSetDefaultAddress = async (id) => {
+    setNotice('');
+    try {
+      await api.put(`/addresses/${id}`, { is_default: true });
+      setNotice('Default delivery address updated.');
       loadData();
     } catch (err) {
       setNotice(getApiErrorMessage(err));
@@ -353,15 +365,25 @@ export default function ProfilePage({ location }) {
             {addresses.map((addr) => (
               <div
                 key={addr.id}
-                className="flex items-start justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+                className={`flex items-start justify-between gap-3 rounded-2xl border bg-white p-4 shadow-sm transition ${
+                  addr.is_default ? 'border-orange-300 ring-1 ring-orange-100' : 'border-slate-200'
+                }`}
               >
-                <div>
-                  <div className="flex items-center gap-2">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="font-bold text-slate-900">{addr.label}</span>
-                    {addr.is_default && (
+                    {addr.is_default ? (
                       <span className="rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-bold text-orange-700">
                         Default
                       </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleSetDefaultAddress(addr.id)}
+                        className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[10px] font-bold text-slate-700 transition hover:border-orange-300 hover:bg-orange-50 hover:text-orange-700"
+                      >
+                        Set as Default
+                      </button>
                     )}
                   </div>
                   <p className="mt-1 text-sm text-slate-700">{addr.street_address}</p>
@@ -372,7 +394,8 @@ export default function ProfilePage({ location }) {
                 <button
                   type="button"
                   onClick={() => handleDeleteAddress(addr.id)}
-                  className="rounded-full p-2 text-slate-400 hover:bg-red-50 hover:text-red-500"
+                  title="Delete address"
+                  className="shrink-0 rounded-full p-2 text-slate-400 hover:bg-red-50 hover:text-red-500"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
@@ -423,6 +446,15 @@ export default function ProfilePage({ location }) {
               onChange={(e) => setAddressForm({ ...addressForm, landmark: e.target.value })}
               className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm outline-none focus:border-orange-500"
             />
+            <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700">
+              <input
+                type="checkbox"
+                checked={addressForm.is_default}
+                onChange={(e) => setAddressForm({ ...addressForm, is_default: e.target.checked })}
+                className="h-4 w-4 accent-orange-500"
+              />
+              Set as default delivery address
+            </label>
             <button
               type="submit"
               className="w-full rounded-xl bg-orange-500 py-2.5 text-sm font-bold text-white hover:bg-orange-600"
