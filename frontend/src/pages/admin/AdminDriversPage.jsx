@@ -5,6 +5,7 @@ import api from '../../services/api';
 
 export default function AdminDriversPage() {
   const [drivers, setDrivers] = useState([]);
+  const [packages, setPackages] = useState([]);
   const [search, setSearch] = useState('');
   const [onlineFilter, setOnlineFilter] = useState('all');
   const [loading, setLoading] = useState(true);
@@ -12,10 +13,12 @@ export default function AdminDriversPage() {
   const load = async () => {
     setLoading(true);
     try {
-      const res = await api.get('/admin/drivers', {
-        params: { search, online: onlineFilter },
-      });
-      setDrivers(res.data?.data || []);
+      const [drvRes, pkgRes] = await Promise.all([
+        api.get('/admin/drivers', { params: { search, online: onlineFilter } }),
+        api.get('/admin/packages', { params: { target_type: 'deliveryman' } }),
+      ]);
+      setDrivers(drvRes.data?.data || []);
+      setPackages(pkgRes.data?.data || []);
     } finally {
       setLoading(false);
     }
@@ -28,6 +31,19 @@ export default function AdminDriversPage() {
 
   const toggleOnline = async (id) => {
     await api.patch(`/admin/drivers/${id}/toggle-online`);
+    load();
+  };
+
+  const assignPackage = async (driverId, pkgId) => {
+    if (!pkgId) return;
+    await api.post(`/admin/packages/${pkgId}/assign-driver/${driverId}`);
+    load();
+  };
+
+  const toggleDirectPayment = async (driver) => {
+    await api.patch(`/admin/drivers/${driver.id}/payment-settings`, {
+      allow_direct_payment: !driver.allow_direct_payment,
+    });
     load();
   };
 
@@ -94,9 +110,11 @@ export default function AdminDriversPage() {
                 <th className="px-4 py-3">Driver</th>
                 <th className="px-4 py-3">Contact</th>
                 <th className="px-4 py-3">Vehicle &amp; CNIC</th>
+                <th className="px-4 py-3">Package</th>
                 <th className="px-4 py-3">Docs</th>
                 <th className="px-4 py-3">Orders</th>
                 <th className="px-4 py-3">Rating</th>
+                <th className="px-4 py-3">Direct Pay</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3 text-right">Action</th>
               </tr>
@@ -104,14 +122,14 @@ export default function AdminDriversPage() {
             <tbody className="divide-y divide-slate-100">
               {loading && (
                 <tr>
-                  <td colSpan={8} className="px-4 py-8 text-center text-slate-400">
+                  <td colSpan={10} className="px-4 py-8 text-center text-slate-400">
                     Loading drivers...
                   </td>
                 </tr>
               )}
               {!loading && drivers.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="px-4 py-8 text-center text-slate-400">
+                  <td colSpan={10} className="px-4 py-8 text-center text-slate-400">
                     No delivery drivers found.
                   </td>
                 </tr>
@@ -155,6 +173,20 @@ export default function AdminDriversPage() {
                       <p className="text-[10px] text-slate-500">{d.cnic_number || 'CNIC not uploaded'}</p>
                     </td>
                     <td className="px-4 py-3">
+                      <select
+                        value={d.package_id || ''}
+                        onChange={(e) => assignPackage(d.id, Number(e.target.value))}
+                        className="rounded-lg border border-indigo-200 bg-indigo-50 px-2 py-1 text-[11px] font-bold text-indigo-700"
+                      >
+                        <option value="">No Package</option>
+                        {packages.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.name}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td className="px-4 py-3">
                       {d.has_documents ? (
                         <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
                           <FileCheck2 className="h-3 w-3" /> Uploaded
@@ -178,6 +210,19 @@ export default function AdminDriversPage() {
                       ) : (
                         <span className="text-[10px] text-slate-400">No reviews</span>
                       )}
+                    </td>
+                    <td className="px-4 py-3">
+                      <button
+                        type="button"
+                        onClick={() => toggleDirectPayment(d)}
+                        className={`rounded-full px-2.5 py-1 text-[10px] font-extrabold transition ${
+                          d.allow_direct_payment
+                            ? 'bg-sky-100 text-sky-700 hover:bg-sky-200'
+                            : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
+                        }`}
+                      >
+                        {d.allow_direct_payment ? 'Enabled' : 'Disabled'}
+                      </button>
                     </td>
                     <td className="px-4 py-3">
                       <button

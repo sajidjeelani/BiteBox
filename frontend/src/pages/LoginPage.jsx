@@ -2,10 +2,12 @@ import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { UtensilsCrossed } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import { getApiErrorMessage } from '../services/api';
 
 export default function LoginPage({ location }) {
   const { login, register } = useAuth();
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const redirect = searchParams.get('redirect') || '/';
@@ -63,10 +65,10 @@ export default function LoginPage({ location }) {
             <UtensilsCrossed className="h-6 w-6" />
           </div>
           <h1 className="text-2xl font-extrabold text-slate-900">
-            {mode === 'login' ? 'Welcome back' : 'Create your account'}
+            {mode === 'login' ? t('login_welcome') : t('create_account_title')}
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Order from local restaurants across your city.
+            {t('login_subtitle')}
           </p>
         </div>
 
@@ -78,7 +80,7 @@ export default function LoginPage({ location }) {
               mode === 'login' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'
             }`}
           >
-            Sign in
+            {t('sign_in')}
           </button>
           <button
             type="button"
@@ -87,7 +89,7 @@ export default function LoginPage({ location }) {
               mode === 'register' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'
             }`}
           >
-            Register
+            {t('register')}
           </button>
         </div>
 
@@ -103,14 +105,14 @@ export default function LoginPage({ location }) {
               <input
                 type="text"
                 required
-                placeholder="Full name"
+                placeholder={t('full_name')}
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
                 className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:border-orange-500"
               />
               <input
                 type="text"
-                placeholder="Phone number (optional)"
+                placeholder={t('phone_optional')}
                 value={form.phone}
                 onChange={(e) => setForm({ ...form, phone: e.target.value })}
                 className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:border-orange-500"
@@ -121,7 +123,7 @@ export default function LoginPage({ location }) {
           <input
             type="email"
             required
-            placeholder="Email address"
+            placeholder={t('email')}
             value={form.email}
             onChange={(e) => setForm({ ...form, email: e.target.value })}
             className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:border-orange-500"
@@ -131,7 +133,7 @@ export default function LoginPage({ location }) {
             type="password"
             required
             minLength={8}
-            placeholder="Password"
+            placeholder={t('password')}
             value={form.password}
             onChange={(e) => setForm({ ...form, password: e.target.value })}
             className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:border-orange-500"
@@ -142,7 +144,7 @@ export default function LoginPage({ location }) {
               type="password"
               required
               minLength={8}
-              placeholder="Confirm password"
+              placeholder={t('confirm_password')}
               value={form.password_confirmation}
               onChange={(e) => setForm({ ...form, password_confirmation: e.target.value })}
               className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:border-orange-500"
@@ -154,21 +156,21 @@ export default function LoginPage({ location }) {
             disabled={submitting}
             className="w-full rounded-xl bg-orange-500 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-orange-600 disabled:bg-slate-300"
           >
-            {submitting ? 'Please wait...' : mode === 'login' ? 'Sign in' : 'Create Account'}
+            {submitting ? t('please_wait') : mode === 'login' ? t('sign_in') : t('create_account_btn')}
           </button>
         </form>
 
         {mode === 'login' && (
           <div className="mt-5 rounded-xl bg-orange-50 p-3 text-center">
             <p className="text-xs text-slate-600">
-              Demo customer: <strong>customer@bitebox.pk</strong> / <strong>Password123!</strong>
+              {t('demo_customer')} <strong>customer@bitebox.pk</strong> / <strong>Password123!</strong>
             </p>
             <button
               type="button"
               onClick={fillDemoCustomer}
               className="mt-1.5 text-xs font-bold text-orange-600 hover:underline"
             >
-              Autofill Demo Account
+              {t('autofill_demo')}
             </button>
           </div>
         )}

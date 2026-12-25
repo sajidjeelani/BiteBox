@@ -36,6 +36,8 @@ class RestaurantResource extends JsonResource
             'is_featured' => (bool) $this->is_featured,
             'is_open' => (bool) $this->is_open,
             'working_hours' => $this->working_hours ?? [],
+            'allow_direct_payment' => (bool) $this->allow_direct_payment,
+            'direct_payment_details' => $this->allow_direct_payment ? ($this->payment_settings ?? null) : null,
             'primary_branch' => new RestaurantBranchResource($this->whenLoaded('primaryBranch')),
             'menu_categories' => MenuCategoryResource::collection($this->whenLoaded('menuCategories')),
             'ads' => $this->whenLoaded('approvedAds', fn () => $this->approvedAds->map(fn ($ad) => [

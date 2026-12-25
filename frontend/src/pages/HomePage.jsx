@@ -21,6 +21,7 @@ import {
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import { useLanguage } from '../context/LanguageContext';
 import RestaurantCard from '../components/RestaurantCard';
 import ItemCustomizationModal from '../components/ItemCustomizationModal';
 import { getDishImage, HERO_BANNER_IMAGE } from '../utils/foodImages';
@@ -51,32 +52,32 @@ function DishCardImage({ item, restaurant, idx }) {
   );
 }
 
-const HERO_SLIDES = (cityName, deliveryFee) => [
+const HERO_SLIDES = (cityName, t) => [
   {
-    eyebrow: `${cityName.toUpperCase()}'S FAIR FOOD REVOLUTION`,
-    titleStart: '0% Commission = ',
-    titleHighlight: 'Real Restaurant',
-    titleEnd: ' Menu Prices!',
-    copy: `Other apps inflate dish prices by 30%. On BiteBox, restaurants keep 100% of their food earnings—so you pay exact dine-in prices with transparent Rs. ${deliveryFee}–150 delivery across ${cityName}.`,
-    cta: `Explore ${cityName} Restaurants`,
+    eyebrow: `${cityName.toUpperCase()} ${t('hero_eyebrow_1')}`,
+    titleStart: t('hero_title_1_start'),
+    titleHighlight: t('hero_title_1_highlight'),
+    titleEnd: t('hero_title_1_end'),
+    copy: t('hero_copy_1'),
+    cta: `${cityName} ${t('hero_cta_1')}`,
     code: `${cityName.toUpperCase()}0`,
   },
   {
-    eyebrow: 'FRESH & PIPING HOT',
-    titleStart: 'Fast Delivery Across ',
+    eyebrow: t('hero_eyebrow_2'),
+    titleStart: t('hero_title_2_start'),
     titleHighlight: cityName,
-    titleEnd: ' in 25–35 Mins',
-    copy: 'Insulated hot-box riders pick up straight from local kitchens on Military Road, Bunder Road, Barrage Road, and Station Road.',
-    cta: 'Browse Open Kitchens',
+    titleEnd: t('hero_title_2_end'),
+    copy: t('hero_copy_2'),
+    cta: t('hero_cta_2'),
     code: 'FREEDEL',
   },
   {
-    eyebrow: 'TRUSTED & TRANSPARENT',
-    titleStart: 'Support Local ',
-    titleHighlight: 'City Kitchens',
-    titleEnd: ' Directly',
-    copy: 'Order biryani, BBQ platters, smash burgers, and karahi with zero hidden markup. Pay easily with Cash on Delivery today.',
-    cta: 'Order Now',
+    eyebrow: t('hero_eyebrow_3'),
+    titleStart: t('hero_title_3_start'),
+    titleHighlight: t('hero_title_3_highlight'),
+    titleEnd: t('hero_title_3_end'),
+    copy: t('hero_copy_3'),
+    cta: t('hero_cta_3'),
     code: 'BITEBOX',
   },
 ];
@@ -84,11 +85,12 @@ const HERO_SLIDES = (cityName, deliveryFee) => [
 export default function HomePage({ location, globalSearch = '', onGlobalSearchChange }) {
   const { user, isAuthenticated } = useAuth();
   const { addItem, loadReorder } = useCart();
+  const { t } = useLanguage();
   const navigate = useNavigate();
 
   const cityName = location.selectedCity?.name || 'Sukkur';
   const defaultFee = Number(location.selectedCity?.default_delivery_fee || 90);
-  const slides = HERO_SLIDES(cityName, defaultFee);
+  const slides = HERO_SLIDES(cityName, t);
 
   const [slideIndex, setSlideIndex] = useState(0);
   const [heroImgError, setHeroImgError] = useState(false);
@@ -269,7 +271,7 @@ export default function HomePage({ location, globalSearch = '', onGlobalSearchCh
                 <ArrowRight className="h-4 w-4" />
               </button>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-700 bg-slate-900/90 px-4 py-3 text-xs font-bold text-slate-200">
-                Use Code: <span className="text-amber-400">{slide.code}</span>
+                {t('use_code')} <span className="text-amber-400">{slide.code}</span>
               </span>
             </div>
 
@@ -302,8 +304,8 @@ export default function HomePage({ location, globalSearch = '', onGlobalSearchCh
               0%
             </span>
             <div>
-              <p className="text-sm font-bold text-slate-900">Zero Menu Markup</p>
-              <p className="text-xs text-slate-500">Exact restaurant dine-in rates</p>
+              <p className="text-sm font-bold text-slate-900">{t('val_zero_markup_title')}</p>
+              <p className="text-xs text-slate-500">{t('val_zero_markup_sub')}</p>
             </div>
           </div>
           <div className="flex items-center gap-3.5 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
@@ -311,8 +313,8 @@ export default function HomePage({ location, globalSearch = '', onGlobalSearchCh
               Rs.{defaultFee}
             </span>
             <div>
-              <p className="text-sm font-bold text-slate-900">Fair Delivery Fee</p>
-              <p className="text-xs text-slate-500">Transparent rates in {cityName}</p>
+              <p className="text-sm font-bold text-slate-900">{t('val_fair_fee_title')}</p>
+              <p className="text-xs text-slate-500">{t('val_fair_fee_sub')} ({cityName})</p>
             </div>
           </div>
           <div className="flex items-center gap-3.5 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
@@ -320,8 +322,8 @@ export default function HomePage({ location, globalSearch = '', onGlobalSearchCh
               <Zap className="h-5 w-5 fill-amber-400" />
             </span>
             <div>
-              <p className="text-sm font-bold text-slate-900">25–35 Min Delivery</p>
-              <p className="text-xs text-slate-500">Insulated hot-box riders</p>
+              <p className="text-sm font-bold text-slate-900">{t('val_fast_title')}</p>
+              <p className="text-xs text-slate-500">{t('val_fast_sub')}</p>
             </div>
           </div>
           <div className="flex items-center gap-3.5 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
@@ -329,8 +331,8 @@ export default function HomePage({ location, globalSearch = '', onGlobalSearchCh
               <CreditCard className="h-5 w-5" />
             </span>
             <div>
-              <p className="text-sm font-bold text-slate-900">COD &amp; Digital Ready</p>
-              <p className="text-xs text-slate-500">Safe Cash on Delivery today</p>
+              <p className="text-sm font-bold text-slate-900">{t('val_cod_title')}</p>
+              <p className="text-xs text-slate-500">{t('val_cod_sub')}</p>
             </div>
           </div>
         </section>
@@ -341,10 +343,10 @@ export default function HomePage({ location, globalSearch = '', onGlobalSearchCh
             <div className="mb-4 flex items-end justify-between gap-4">
               <div>
                 <p className="text-[11px] font-extrabold uppercase tracking-wider text-orange-500">
-                  {cityName}&apos;s Top Cravings
+                  {cityName} — {t('top_cravings')}
                 </p>
                 <h2 className="text-2xl font-extrabold text-slate-900">
-                  Most Ordered Food Across {cityName}
+                  {t('most_ordered_across')} {cityName}
                 </h2>
               </div>
               <div className="hidden items-center gap-2 sm:flex">
@@ -377,7 +379,7 @@ export default function HomePage({ location, globalSearch = '', onGlobalSearchCh
                   <div className="relative h-36 overflow-hidden">
                     <DishCardImage item={item} restaurant={restaurant} idx={idx} />
                     <span className="absolute left-2.5 top-2.5 rounded-full bg-emerald-600 px-2.5 py-0.5 text-[10px] font-bold uppercase text-white">
-                      0% Markup
+                      {t('zero_markup')}
                     </span>
                     <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-slate-900/85 px-2 py-0.5 text-[10px] font-semibold text-white">
                       <Clock className="h-2.5 w-2.5 text-amber-400" />
@@ -404,7 +406,7 @@ export default function HomePage({ location, globalSearch = '', onGlobalSearchCh
                     <div className="mt-auto mt-3 flex items-end justify-between border-t border-slate-100 pt-3">
                       <div>
                         <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">
-                          Menu Price
+                          {t('menu_price')}
                         </p>
                         <p className="text-sm font-extrabold text-slate-900">
                           Rs. {Number(item.effective_price).toLocaleString()}
@@ -422,7 +424,7 @@ export default function HomePage({ location, globalSearch = '', onGlobalSearchCh
                         className="inline-flex items-center gap-1 rounded-full bg-orange-500 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-orange-600"
                       >
                         <Plus className="h-3.5 w-3.5" />
-                        Add
+                        {t('add')}
                       </button>
                     </div>
                   </div>
@@ -442,15 +444,15 @@ export default function HomePage({ location, globalSearch = '', onGlobalSearchCh
                 </span>
                 <div>
                   <h2 className="text-lg font-extrabold text-slate-900">
-                    Order Again — Your Past Orders
+                    {t('order_again_title')}
                   </h2>
                   <p className="text-xs text-slate-500">
-                    One-tap reorder with exact restaurant prices saved from your recent orders
+                    {t('order_again_sub')}
                   </p>
                 </div>
               </div>
               <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
-                Welcome back, {user?.name}
+                {t('welcome_back')}, {user?.name}
               </span>
             </div>
 
@@ -469,7 +471,7 @@ export default function HomePage({ location, globalSearch = '', onGlobalSearchCh
                           : 'bg-emerald-100 text-emerald-700'
                       }`}
                     >
-                      {order.payment_method === 'cod' ? 'Cash on Delivery' : order.payment_method}
+                      {order.payment_method === 'cod' ? t('cod_label') : order.payment_method}
                     </span>
                   </div>
                   <p className="mt-1 text-[11px] text-slate-500">
@@ -483,7 +485,7 @@ export default function HomePage({ location, globalSearch = '', onGlobalSearchCh
                   </p>
                   <div className="mt-auto mt-3 flex items-center justify-between border-t border-slate-200/80 pt-3">
                     <div>
-                      <p className="text-[10px] text-slate-400">Total Paid</p>
+                      <p className="text-[10px] text-slate-400">{t('total_paid')}</p>
                       <p className="text-sm font-extrabold text-slate-900">
                         Rs. {Number(order.total_amount).toLocaleString()}
                       </p>
@@ -494,7 +496,7 @@ export default function HomePage({ location, globalSearch = '', onGlobalSearchCh
                       className="inline-flex items-center gap-1.5 rounded-full border border-orange-400 bg-white px-3.5 py-1.5 text-xs font-bold text-orange-600 transition hover:bg-orange-500 hover:text-white"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
-                      Reorder
+                      {t('reorder')}
                     </button>
                   </div>
                 </div>
@@ -508,10 +510,10 @@ export default function HomePage({ location, globalSearch = '', onGlobalSearchCh
           <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
             <div>
               <p className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-600">
-                100% Direct Restaurant Menus
+                {t('direct_menus_eyebrow')}
               </p>
               <h2 className="text-2xl font-extrabold text-slate-900">
-                All Restaurants in {cityName}
+                {t('all_restaurants_in')} {cityName}
               </h2>
             </div>
 
@@ -521,7 +523,7 @@ export default function HomePage({ location, globalSearch = '', onGlobalSearchCh
                 type="text"
                 value={globalSearch}
                 onChange={(e) => onGlobalSearchChange?.(e.target.value)}
-                placeholder={`Filter by name, dish, or ${cityName} area...`}
+                placeholder={t('filter_placeholder')}
                 className="w-full bg-transparent text-xs text-slate-800 placeholder:text-slate-400 outline-none"
               />
             </div>
@@ -538,7 +540,7 @@ export default function HomePage({ location, globalSearch = '', onGlobalSearchCh
                     : 'border border-slate-200 bg-white text-slate-700 hover:border-slate-300'
                 }`}
               >
-                All
+                {t('all')}
               </button>
               {categories.map((cat) => (
                 <button
@@ -567,7 +569,7 @@ export default function HomePage({ location, globalSearch = '', onGlobalSearchCh
                 }`}
               >
                 <Bike className="h-3.5 w-3.5 text-orange-500" />
-                Rs. 90 Delivery
+                {t('low_delivery_filter')}
               </button>
               <button
                 type="button"
@@ -579,7 +581,7 @@ export default function HomePage({ location, globalSearch = '', onGlobalSearchCh
                 }`}
               >
                 <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-                Top Rated 4.5+
+                {t('top_rated_filter')}
               </button>
               <button
                 type="button"
@@ -591,22 +593,22 @@ export default function HomePage({ location, globalSearch = '', onGlobalSearchCh
                 }`}
               >
                 <Trophy className="h-3.5 w-3.5 text-orange-500" />
-                Featured Partners
+                {t('featured_partners')}
               </button>
             </div>
           </div>
 
           <div className="mb-4 flex items-center justify-between text-xs">
             <span className="text-slate-500">
-              Showing <strong className="text-slate-800">{filteredRestaurants.length}</strong>{' '}
-              {filteredRestaurants.length === 1 ? 'restaurant' : 'restaurants'} in {cityName}
+              {t('showing')} <strong className="text-slate-800">{filteredRestaurants.length}</strong>{' '}
+              {filteredRestaurants.length === 1 ? t('restaurant_singular') : t('restaurant_plural')} ({cityName})
             </span>
             <button
               type="button"
               onClick={resetFilters}
               className="font-bold text-orange-600 hover:underline"
             >
-              Reset All Filters
+              {t('reset_all_filters')}
             </button>
           </div>
 
@@ -621,13 +623,13 @@ export default function HomePage({ location, globalSearch = '', onGlobalSearchCh
             </div>
           ) : filteredRestaurants.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
-              <p className="text-base font-semibold text-slate-800">No restaurants match these filters</p>
+              <p className="text-base font-semibold text-slate-800">{t('no_restaurants_match')}</p>
               <button
                 type="button"
                 onClick={resetFilters}
                 className="mt-3 rounded-full bg-orange-500 px-4 py-2 text-xs font-bold text-white hover:bg-orange-600"
               >
-                Reset All Filters
+                {t('reset_all_filters')}
               </button>
             </div>
           ) : (

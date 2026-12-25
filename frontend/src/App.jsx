@@ -15,8 +15,10 @@ import RestaurantPage from './pages/RestaurantPage';
 import CheckoutPage from './pages/CheckoutPage';
 import LoginPage from './pages/LoginPage';
 import ProfilePage from './pages/ProfilePage';
+import SearchResultsPage from './pages/SearchResultsPage';
 import VendorLayout from './pages/vendor/VendorLayout';
 import VendorDashboardPage from './pages/vendor/VendorDashboardPage';
+import VendorLiveOrdersPage from './pages/vendor/VendorLiveOrdersPage';
 import VendorOrdersPage from './pages/vendor/VendorOrdersPage';
 import VendorOrderDetailPage from './pages/vendor/VendorOrderDetailPage';
 import VendorMenuPage from './pages/vendor/VendorMenuPage';
@@ -28,15 +30,25 @@ import AdminDashboardPage from './pages/admin/AdminDashboardPage';
 import AdminLiveOrdersPage from './pages/admin/AdminLiveOrdersPage';
 import AdminOrderDetailPage from './pages/admin/AdminOrderDetailPage';
 import AdminRestaurantsPage from './pages/admin/AdminRestaurantsPage';
+import AdminPackagesPage from './pages/admin/AdminPackagesPage';
+import AdminCashCollectionPage from './pages/admin/AdminCashCollectionPage';
 import AdminAdsPage from './pages/admin/AdminAdsPage';
 import AdminDriversPage from './pages/admin/AdminDriversPage';
 import AdminAdminsPage from './pages/admin/AdminAdminsPage';
 import AdminCustomersPage from './pages/admin/AdminCustomersPage';
 import AdminSettingsPage from './pages/admin/AdminSettingsPage';
 import AdminDriverRequestsPage from './pages/admin/AdminDriverRequestsPage';
+import AdminDriverChangeRequestsPage from './pages/admin/AdminDriverChangeRequestsPage';
 import AdminAddDriverPage from './pages/admin/AdminAddDriverPage';
 import AdminDriverDetailPage from './pages/admin/AdminDriverDetailPage';
 import AdminDriverReviewsPage from './pages/admin/AdminDriverReviewsPage';
+import DriverLayout from './pages/driver/DriverLayout';
+import DriverDashboardPage from './pages/driver/DriverDashboardPage';
+import DriverOrdersPage from './pages/driver/DriverOrdersPage';
+import DriverOrderDetailPage from './pages/driver/DriverOrderDetailPage';
+import DriverReviewsPage from './pages/driver/DriverReviewsPage';
+import DriverProfilePage from './pages/driver/DriverProfilePage';
+import DriverPaymentsPage from './pages/driver/DriverPaymentsPage';
 import BecomeRiderPage from './pages/BecomeRiderPage';
 
 function CustomerLayout({ location, globalSearch, setGlobalSearch, children }) {
@@ -123,12 +135,15 @@ function AppShell() {
         <Route path="live-orders" element={<AdminLiveOrdersPage />} />
         <Route path="orders/:id" element={<AdminOrderDetailPage />} />
         <Route path="restaurants" element={<AdminRestaurantsPage />} />
+        <Route path="packages" element={<AdminPackagesPage />} />
         <Route path="ads" element={<AdminAdsPage />} />
         <Route path="drivers" element={<AdminDriversPage />} />
         <Route path="drivers/requests" element={<AdminDriverRequestsPage />} />
+        <Route path="drivers/change-requests" element={<AdminDriverChangeRequestsPage />} />
         <Route path="drivers/new" element={<AdminAddDriverPage />} />
         <Route path="drivers/reviews" element={<AdminDriverReviewsPage />} />
         <Route path="drivers/:id" element={<AdminDriverDetailPage />} />
+        <Route path="cash-collections" element={<AdminCashCollectionPage />} />
         <Route path="admins" element={<AdminAdminsPage />} />
         <Route path="customers" element={<AdminCustomersPage />} />
         <Route path="settings" element={<AdminSettingsPage />} />
@@ -137,12 +152,23 @@ function AppShell() {
       {/* Vendor / Restaurant Portal Routes (Dedicated Sidebar Layout) */}
       <Route path="/vendor" element={<VendorLayout />}>
         <Route index element={<VendorDashboardPage />} />
+        <Route path="live-orders" element={<VendorLiveOrdersPage />} />
         <Route path="orders" element={<VendorOrdersPage />} />
         <Route path="orders/:id" element={<VendorOrderDetailPage />} />
         <Route path="menu" element={<VendorMenuPage />} />
         <Route path="ads" element={<VendorAdsPage />} />
         <Route path="payments" element={<VendorPaymentsPage />} />
         <Route path="settings" element={<VendorSettingsPage />} />
+      </Route>
+
+      {/* Driver / Rider Portal Routes (Dedicated Sidebar Layout, Strictly Rider Only) */}
+      <Route path="/driver" element={<DriverLayout />}>
+        <Route index element={<DriverDashboardPage />} />
+        <Route path="orders" element={<DriverOrdersPage />} />
+        <Route path="orders/:id" element={<DriverOrderDetailPage />} />
+        <Route path="reviews" element={<DriverReviewsPage />} />
+        <Route path="payments" element={<DriverPaymentsPage />} />
+        <Route path="profile" element={<DriverProfilePage />} />
       </Route>
 
       {/* Customer Storefront Routes */}
@@ -195,6 +221,14 @@ function AppShell() {
         element={
           <CustomerLayout location={location} globalSearch={globalSearch} setGlobalSearch={setGlobalSearch}>
             <BecomeRiderPage />
+          </CustomerLayout>
+        }
+      />
+      <Route
+        path="/search"
+        element={
+          <CustomerLayout location={location} globalSearch={globalSearch} setGlobalSearch={setGlobalSearch}>
+            <SearchResultsPage location={location} />
           </CustomerLayout>
         }
       />

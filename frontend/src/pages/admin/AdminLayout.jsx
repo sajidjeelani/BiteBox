@@ -17,9 +17,13 @@ import {
   Power,
   Bell,
   BellRing,
+  Package,
+  Banknote,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useSettings } from '../../context/SettingsContext';
+import { useLanguage } from '../../context/LanguageContext';
+import LanguageToggle from '../../components/LanguageToggle';
 import api from '../../services/api';
 import {
   enableLiveAlerts,
@@ -39,62 +43,66 @@ const GreenDotIcon = () => (
 
 const SIDEBAR_GROUPS = [
   {
-    title: 'Core',
+    titleKey: 'nav_core',
     items: [
-      { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
-      { to: '/admin/live-orders', label: 'Live Orders', icon: GreenDotIcon, matchKey: 'live' },
+      { to: '/admin', labelKey: 'dashboard', icon: LayoutDashboard, end: true },
+      { to: '/admin/live-orders', labelKey: 'live_orders', icon: GreenDotIcon, matchKey: 'live' },
     ],
   },
   {
-    title: 'Order Management',
+    titleKey: 'nav_order_mgmt',
     items: [
-      { to: '/admin/live-orders?scope=all', label: 'All Orders', icon: ClipboardList, matchKey: 'all' },
+      { to: '/admin/live-orders?scope=all', labelKey: 'all_orders', icon: ClipboardList, matchKey: 'all' },
     ],
   },
   {
-    title: 'Restaurant & Food',
+    titleKey: 'nav_restaurant_food',
     items: [
-      { to: '/admin/restaurants', label: 'Restaurants & Plans', icon: Store },
+      { to: '/admin/restaurants', labelKey: 'restaurants_plans', icon: Store },
+      { to: '/admin/packages', labelKey: 'packages', icon: Package },
     ],
   },
   {
-    title: 'Promotions Management',
+    titleKey: 'nav_promotions',
     items: [
-      { to: '/admin/ads', label: 'Advertisements', icon: Megaphone },
+      { to: '/admin/ads', labelKey: 'advertisements', icon: Megaphone },
     ],
   },
   {
-    title: 'Users & Fleet',
+    titleKey: 'nav_users_fleet',
     items: [
-      { to: '/admin/customers', label: 'Customers', icon: Users },
+      { to: '/admin/customers', labelKey: 'customers', icon: Users },
     ],
   },
   {
-    title: 'Deliveryman',
+    titleKey: 'nav_deliveryman',
     items: [
-      { to: '/admin/drivers/requests', label: 'New Join Request', icon: Bike },
-      { to: '/admin/drivers/new', label: 'Add New Deliveryman', icon: Bike },
-      { to: '/admin/drivers', label: 'Deliveryman List', icon: Bike, end: true },
-      { to: '/admin/drivers/reviews', label: 'Deliveryman Reviews', icon: Bike },
+      { to: '/admin/drivers/requests', labelKey: 'new_join_request', icon: Bike },
+      { to: '/admin/drivers/change-requests', labelKey: 'change_requests', icon: Bike },
+      { to: '/admin/drivers/new', labelKey: 'add_new_deliveryman', icon: Bike },
+      { to: '/admin/drivers', labelKey: 'deliveryman_list', icon: Bike, end: true },
+      { to: '/admin/drivers/reviews', labelKey: 'deliveryman_reviews', icon: Bike },
+      { to: '/admin/cash-collections', labelKey: 'collect_cash', icon: Banknote },
     ],
   },
   {
-    title: 'Employee Management',
+    titleKey: 'nav_employee_mgmt',
     items: [
-      { to: '/admin/admins', label: 'Admins & Permissions', icon: ShieldCheck },
+      { to: '/admin/admins', labelKey: 'admins_permissions', icon: ShieldCheck },
     ],
   },
   {
-    title: 'Business Settings',
+    titleKey: 'nav_business_settings',
     items: [
-      { to: '/admin/settings', label: 'Business Setup', icon: Settings },
+      { to: '/admin/settings', labelKey: 'business_setup', icon: Settings },
     ],
   },
 ];
 
 export default function AdminLayout() {
-  const { user, logout, loading } = useAuth();
+  const { user, isAuthenticated, logout, loading } = useAuth();
   const { settings, formatPrice } = useSettings();
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -112,19 +120,20 @@ export default function AdminLayout() {
 
   useEffect(() => {
     if (loading) return;
-    if (!user) {
-      navigate('/login');
+    if (!isAuthenticated || !user) {
+      navigate('/login?redirect=/admin');
       return;
     }
+    if (user.role !== 'admin') return;
     api
       .get('/store-status')
       .then((res) => setStoreStatus(res.data?.data || { accepting_orders: true, close_reason: '' }))
       .catch(() => {});
-  }, [user, loading, navigate]);
+  }, [isAuthenticated, user, loading, navigate]);
 
   // Global real-time new order poller (works on every /admin/* page without refresh)
   useEffect(() => {
-    if (!user || user.role !== 'admin') return undefined;
+    if (!isAuthenticated || !user || user.role !== 'admin') return undefined;
 
     let active = true;
     const poll = async () => {
@@ -187,20 +196,20 @@ export default function AdminLayout() {
     );
   }
 
-  if (!user || user.role !== 'admin') {
+  if (!isAuthenticated || !user || user.role !== 'admin') {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
         <div className="max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
           <ShieldCheck className="mx-auto mb-3 h-10 w-10 text-orange-500" />
           <h1 className="text-lg font-extrabold text-slate-900">Super Admin Access Required</h1>
           <p className="mt-2 text-xs text-slate-600">
-            Sign in with an administrator account (e.g. <strong>admin@bitebox.pk</strong>) to access this portal.
+            Please sign in with an authorized administrator account to access this portal.
           </p>
           <div className="mt-5 flex justify-center gap-2">
             <Link to="/" className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-700">
               Back Home
             </Link>
-            <Link to="/login" className="rounded-xl bg-orange-500 px-4 py-2 text-xs font-bold text-white">
+            <Link to="/login?redirect=/admin" className="rounded-xl bg-orange-500 px-4 py-2 text-xs font-bold text-white">
               Sign In
             </Link>
           </div>
@@ -259,15 +268,18 @@ export default function AdminLayout() {
       {/* Grouped Navigation */}
       <nav className="mt-3 flex-1 space-y-4 overflow-y-auto px-3 pb-4">
         {SIDEBAR_GROUPS.map((group) => {
-          const items = group.items.filter((i) => !q || i.label.toLowerCase().includes(q));
+          const groupTitle = t(group.titleKey);
+          const items = group.items.filter(
+            (i) => !q || t(i.labelKey).toLowerCase().includes(q)
+          );
           if (items.length === 0) return null;
           return (
-            <div key={group.title}>
+            <div key={group.titleKey}>
               <p className="mb-1.5 px-2.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                {group.title}
+                {groupTitle}
               </p>
               <div className="space-y-0.5">
-                {items.map(({ to, label, icon: Icon, end, matchKey }) => (
+                {items.map(({ to, labelKey, icon: Icon, end, matchKey }) => (
                   <NavLink
                     key={to}
                     to={to}
@@ -288,7 +300,7 @@ export default function AdminLayout() {
                     }}
                   >
                     <Icon className="h-4 w-4 shrink-0" />
-                    <span className="truncate">{label}</span>
+                    <span className="truncate">{t(labelKey)}</span>
                   </NavLink>
                 ))}
               </div>
@@ -303,7 +315,7 @@ export default function AdminLayout() {
           className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800 hover:text-white"
         >
           <ExternalLink className="h-4 w-4" />
-          <span>Customer Storefront</span>
+          <span>{t('customer_storefront')}</span>
         </Link>
         <button
           type="button"
@@ -314,7 +326,7 @@ export default function AdminLayout() {
           className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-rose-300 hover:bg-rose-500/10"
         >
           <LogOut className="h-4 w-4" />
-          <span>Sign Out</span>
+          <span>{t('sign_out')}</span>
         </button>
       </div>
     </div>
@@ -343,7 +355,7 @@ export default function AdminLayout() {
             </button>
             <div>
               <h2 className="text-sm font-extrabold text-slate-900">
-                {settings.company_name || 'BiteBox'} Super Admin
+                {settings.company_name || 'BiteBox'} {t('super_admin')}
               </h2>
               <p className="hidden text-[11px] text-slate-500 sm:block">
                 {user.name} ({user.email})
@@ -352,6 +364,7 @@ export default function AdminLayout() {
           </div>
 
           <div className="flex items-center gap-2">
+            <LanguageToggle />
             <button
               type="button"
               onClick={handleEnableAlerts}

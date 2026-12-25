@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import api from '../services/api';
 import { useCart } from '../context/CartContext';
+import { useLanguage } from '../context/LanguageContext';
 import { getRestaurantBanner, getDishImage } from '../utils/foodImages';
 import ItemCustomizationModal from '../components/ItemCustomizationModal';
 
@@ -38,6 +39,7 @@ function DishThumb({ item, restaurant }) {
 export default function RestaurantPage() {
   const { slug } = useParams();
   const { addItem } = useCart();
+  const { t } = useLanguage();
   const [restaurant, setRestaurant] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -84,7 +86,7 @@ export default function RestaurantPage() {
           className="mt-4 inline-flex items-center gap-2 rounded-full bg-orange-500 px-5 py-2 text-sm font-semibold text-white"
         >
           <ArrowLeft className="h-4 w-4" />
-          Back to restaurants
+          {t('back_to_restaurants')}
         </Link>
       </div>
     );
@@ -115,7 +117,7 @@ export default function RestaurantPage() {
         className="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-orange-600"
       >
         <ArrowLeft className="h-4 w-4" />
-        All Restaurants
+        {t('browse_all_restaurants')}
       </Link>
 
       {/* Super Admin Approved Restaurant Advertisements */}
@@ -168,7 +170,7 @@ export default function RestaurantPage() {
             {restaurant.is_zero_commission && (
               <span className="inline-flex items-center gap-1 rounded-full bg-white/95 px-3 py-1 text-xs font-bold text-emerald-700 shadow-sm">
                 <ShieldCheck className="h-3.5 w-3.5" />
-                0% Commission Partner
+                {t('zero_commission_partner')}
               </span>
             )}
             <span
@@ -178,7 +180,7 @@ export default function RestaurantPage() {
                   : 'bg-slate-900/85 text-white'
               }`}
             >
-              {restaurant.is_open ? 'Open Now' : 'Closed'}
+              {restaurant.is_open ? t('open_now') : t('closed')}
             </span>
           </div>
         </div>
@@ -269,7 +271,7 @@ export default function RestaurantPage() {
                         )}
                         {hasOptions && (
                           <span className="rounded-full bg-orange-50 px-2 py-0.5 text-[10px] font-bold text-orange-600">
-                            Customizable
+                            {t('customizable')}
                           </span>
                         )}
                       </div>

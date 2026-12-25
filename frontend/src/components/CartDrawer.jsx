@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { X, Plus, Minus, Trash2, ShoppingBag, ArrowRight } from 'lucide-react';
 import { useCart } from '../context/CartContext';
+import { useLanguage } from '../context/LanguageContext';
 import { UNAVAILABLE_ACTION_LABELS } from './ItemCustomizationModal';
 
 export default function CartDrawer() {
@@ -15,6 +16,7 @@ export default function CartDrawer() {
     removeItem,
     clearCart,
   } = useCart();
+  const { t } = useLanguage();
   const navigate = useNavigate();
 
   if (!isDrawerOpen) return null;
@@ -37,7 +39,7 @@ export default function CartDrawer() {
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
           <div className="flex items-center gap-2">
             <ShoppingBag className="h-5 w-5 text-orange-500" />
-            <h2 className="text-lg font-bold text-slate-900">Your Cart</h2>
+            <h2 className="text-lg font-bold text-slate-900">{t('your_cart')}</h2>
           </div>
           <button
             type="button"
@@ -54,9 +56,9 @@ export default function CartDrawer() {
               <div className="mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-orange-50 text-orange-500">
                 <ShoppingBag className="h-8 w-8" />
               </div>
-              <p className="text-base font-semibold text-slate-800">Your cart is empty</p>
+              <p className="text-base font-semibold text-slate-800">{t('cart_empty')}</p>
               <p className="mt-1 text-sm text-slate-500">
-                Add items from a restaurant to start your order.
+                {t('cart_empty_sub')}
               </p>
             </div>
           ) : (
@@ -64,7 +66,7 @@ export default function CartDrawer() {
               <div className="mb-4 flex items-center justify-between rounded-xl bg-orange-50 px-3.5 py-2.5">
                 <div>
                   <p className="text-xs font-medium uppercase tracking-wide text-orange-600">
-                    Ordering from
+                    {t('ordering_from')}
                   </p>
                   <p className="text-sm font-bold text-slate-900">{cart.restaurant?.name}</p>
                 </div>
@@ -73,7 +75,7 @@ export default function CartDrawer() {
                   onClick={clearCart}
                   className="text-xs font-semibold text-slate-500 hover:text-red-600"
                 >
-                  Clear
+                  {t('clear')}
                 </button>
               </div>
 
@@ -90,12 +92,12 @@ export default function CartDrawer() {
                         )}
                         {item.special_instructions && (
                           <p className="mt-0.5 text-xs italic text-slate-500">
-                            Note: {item.special_instructions}
+                            {t('note_label')} {item.special_instructions}
                           </p>
                         )}
                         {item.unavailable_action && item.unavailable_action !== 'remove_item' && (
                           <p className="mt-0.5 text-[11px] text-amber-700">
-                            If unavailable: {UNAVAILABLE_ACTION_LABELS[item.unavailable_action]}
+                            {t('if_unavailable')} {UNAVAILABLE_ACTION_LABELS[item.unavailable_action]}
                           </p>
                         )}
                         <p className="mt-1 text-sm font-semibold text-orange-600">
@@ -138,23 +140,23 @@ export default function CartDrawer() {
           <div className="border-t border-slate-200 bg-slate-50 px-5 py-4">
             <div className="space-y-1.5 text-sm">
               <div className="flex justify-between text-slate-600">
-                <span>Subtotal</span>
+                <span>{t('subtotal')}</span>
                 <span>Rs. {subtotal.toLocaleString()}</span>
               </div>
               <div className="flex justify-between text-slate-600">
-                <span>Delivery fee</span>
+                <span>{t('delivery_fee')}</span>
                 <span>Rs. {deliveryFee.toLocaleString()}</span>
               </div>
               <div className="flex justify-between border-t border-slate-200 pt-2 text-base font-bold text-slate-900">
-                <span>Total (COD)</span>
+                <span>{t('total_cod')}</span>
                 <span>Rs. {total.toLocaleString()}</span>
               </div>
             </div>
 
             {!meetsMinimum && (
               <p className="mt-2 rounded-lg bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-700">
-                Add Rs. {(minOrder - subtotal).toLocaleString()} more to reach the minimum order of Rs.{' '}
-                {minOrder.toLocaleString()}.
+                {t('min_order_prefix')} Rs. {(minOrder - subtotal).toLocaleString()} (Min: Rs.{' '}
+                {minOrder.toLocaleString()}) {t('min_order_suffix')}.
               </p>
             )}
 
@@ -164,7 +166,7 @@ export default function CartDrawer() {
               disabled={!meetsMinimum}
               className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-orange-500 px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:bg-slate-300"
             >
-              Proceed to Checkout
+              {t('proceed_to_checkout')}
               <ArrowRight className="h-4 w-4" />
             </button>
           </div>

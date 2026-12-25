@@ -29,6 +29,7 @@ class Restaurant extends Model
         'commission_rate',
         'is_zero_commission',
         'subscription_plan',
+        'package_id',
         'subscription_status',
         'subscription_ends_at',
         'min_order_amount',
@@ -43,6 +44,7 @@ class Restaurant extends Model
         'is_open',
         'working_hours',
         'payment_settings',
+        'allow_direct_payment',
         'is_active',
     ];
 
@@ -62,6 +64,7 @@ class Restaurant extends Model
             'is_open' => 'boolean',
             'working_hours' => 'array',
             'payment_settings' => 'array',
+            'allow_direct_payment' => 'boolean',
             'is_active' => 'boolean',
         ];
     }
@@ -74,6 +77,11 @@ class Restaurant extends Model
     public function city(): BelongsTo
     {
         return $this->belongsTo(City::class);
+    }
+
+    public function package(): BelongsTo
+    {
+        return $this->belongsTo(Package::class);
     }
 
     public function branches(): HasMany

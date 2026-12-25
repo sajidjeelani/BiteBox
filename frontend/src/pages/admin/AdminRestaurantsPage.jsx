@@ -22,18 +22,26 @@ const EMPTY_FORM = {
 export default function AdminRestaurantsPage() {
   const [restaurants, setRestaurants] = useState([]);
   const [cities, setCities] = useState([]);
+  const [packages, setPackages] = useState([]);
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [notice, setNotice] = useState('');
   const [saving, setSaving] = useState(false);
+  const [payModalRest, setPayModalRest] = useState(null);
+  const [payForm, setPayForm] = useState({});
+  const [savingPay, setSavingPay] = useState(false);
 
   const load = async () => {
     setLoading(true);
     try {
-      const res = await api.get('/admin/restaurants');
-      setRestaurants(res.data?.data?.restaurants || []);
-      setCities(res.data?.data?.cities || []);
+      const [restRes, pkgRes] = await Promise.all([
+        api.get('/admin/restaurants'),
+        api.get('/admin/packages', { params: { target_type: 'restaurant' } }),
+      ]);
+      setRestaurants(restRes.data?.data?.restaurants || []);
+      setCities(restRes.data?.data?.cities || []);
+      setPackages(pkgRes.data?.data || []);
     } finally {
       setLoading(false);
     }
@@ -73,6 +81,45 @@ export default function AdminRestaurantsPage() {
     await api.patch(`/admin/restaurants/${r.id}`, patch);
     flash(`Updated ${r.name}.`);
     load();
+  };
+
+  const openPayModal = (r) => {
+    const ps = r.payment_settings || {};
+    setPayForm({
+      easypaisa_enabled: !!ps.easypaisa_enabled,
+      easypaisa_account_title: ps.easypaisa_account_title || '',
+      easypaisa_number: ps.easypaisa_number || '',
+      easypaisa_qr_url: ps.easypaisa_qr_url || '',
+      jazzcash_enabled: !!ps.jazzcash_enabled,
+      jazzcash_account_title: ps.jazzcash_account_title || '',
+      jazzcash_number: ps.jazzcash_number || '',
+      jazzcash_qr_url: ps.jazzcash_qr_url || '',
+      bank_enabled: !!ps.bank_enabled,
+      bank_name: ps.bank_name || '',
+      bank_account_title: ps.bank_account_title || '',
+      bank_iban: ps.bank_iban || '',
+      bank_qr_url: ps.bank_qr_url || '',
+      payment_instructions: ps.payment_instructions || '',
+    });
+    setPayModalRest(r);
+  };
+
+  const handleSavePaySettings = async (e) => {
+    e.preventDefault();
+    if (!payModalRest) return;
+    setSavingPay(true);
+    try {
+      await api.patch(`/admin/restaurants/${payModalRest.id}`, {
+        payment_settings: payForm,
+      });
+      flash(`Saved direct payment details for ${payModalRest.name}.`);
+      setPayModalRest(null);
+      load();
+    } catch (err) {
+      flash(err.response?.data?.message || 'Could not save payment details.');
+    } finally {
+      setSavingPay(false);
+    }
   };
 
   return (
@@ -117,6 +164,7 @@ export default function AdminRestaurantsPage() {
                   <th className="px-4 py-3 font-bold">Subscription</th>
                   <th className="px-4 py-3 font-bold text-center">Orders</th>
                   <th className="px-4 py-3 font-bold text-center">Items</th>
+                  <th className="px-4 py-3 font-bold">Direct Pay</th>
                   <th className="px-4 py-3 font-bold">Status</th>
                 </tr>
               </thead>
@@ -135,17 +183,50 @@ export default function AdminRestaurantsPage() {
                     </td>
                     <td className="px-4 py-3">
                       <select
-                        value={r.subscription_plan}
-                        onChange={(e) => handlePatch(r, { subscription_plan: e.target.value })}
-                        className="rounded-lg border border-indigo-200 bg-indigo-50 px-2 py-1 text-[11px] font-bold uppercase text-indigo-700"
+                        value={r.package_id || ''}
+                        onChange={(e) => {
+                          const pkgId = e.target.value ? Number(e.target.value) : null;
+                          if (pkgId) {
+                            api.post(`/admin/packages/${pkgId}/assign-restaurant/${r.id}`).then(() => {
+                              flash(`Updated package for ${r.name}.`);
+                              load();
+                            });
+                          }
+                        }}
+                        className="rounded-lg border border-indigo-200 bg-indigo-50 px-2 py-1 text-[11px] font-bold text-indigo-700"
                       >
-                        <option value="free">Free</option>
-                        <option value="starter">Starter</option>
-                        <option value="pro">Pro</option>
+                        <option value="">{r.subscription_plan ? r.subscription_plan.toUpperCase() : 'No Package'}</option>
+                        {packages.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.name}
+                          </option>
+                        ))}
                       </select>
                     </td>
                     <td className="px-4 py-3 text-center font-bold">{r.orders_count}</td>
                     <td className="px-4 py-3 text-center font-bold">{r.menu_items_count}</td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handlePatch(r, { allow_direct_payment: !r.allow_direct_payment })}
+                          className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${
+                            r.allow_direct_payment
+                              ? 'bg-sky-100 text-sky-700 hover:bg-sky-200'
+                              : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
+                          }`}
+                        >
+                          {r.allow_direct_payment ? 'Enabled' : 'Disabled'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openPayModal(r)}
+                          className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[10px] font-bold text-slate-700 hover:bg-slate-50"
+                        >
+                          Bank / QR
+                        </button>
+                      </div>
+                    </td>
                     <td className="px-4 py-3">
                       <button
                         type="button"
@@ -205,6 +286,93 @@ export default function AdminRestaurantsPage() {
             <div className="mt-5 flex justify-end gap-2">
               <button type="button" onClick={() => setModalOpen(false)} className="rounded-xl border border-slate-200 px-4 py-2 font-bold">Cancel</button>
               <button type="submit" disabled={saving} className="rounded-xl bg-orange-500 px-5 py-2 font-bold text-white">{saving ? 'Creating...' : 'Register Restaurant'}</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {payModalRest && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+          <form onSubmit={handleSavePaySettings} className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl text-xs space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-base font-extrabold text-slate-900">Direct Payment Details — {payModalRest.name}</h3>
+                <p className="text-[11px] text-slate-500">Shown on Place Order page only when Direct Pay is Enabled.</p>
+              </div>
+              <button type="button" onClick={() => setPayModalRest(null)}><X className="h-4 w-4 text-slate-400" /></button>
+            </div>
+
+            {/* Easypaisa */}
+            <div className="rounded-xl border border-slate-200 p-3 space-y-2">
+              <label className="flex items-center gap-2 font-extrabold text-emerald-700">
+                <input
+                  type="checkbox"
+                  checked={!!payForm.easypaisa_enabled}
+                  onChange={(e) => setPayForm({ ...payForm, easypaisa_enabled: e.target.checked })}
+                  className="accent-emerald-600"
+                />
+                Easypaisa Wallet
+              </label>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <input placeholder="Account Title" value={payForm.easypaisa_account_title} onChange={(e) => setPayForm({ ...payForm, easypaisa_account_title: e.target.value })} className="rounded-lg border border-slate-200 px-3 py-1.5" />
+                <input placeholder="Easypaisa Number" value={payForm.easypaisa_number} onChange={(e) => setPayForm({ ...payForm, easypaisa_number: e.target.value })} className="rounded-lg border border-slate-200 px-3 py-1.5" />
+                <input placeholder="QR Code Image URL (optional)" value={payForm.easypaisa_qr_url} onChange={(e) => setPayForm({ ...payForm, easypaisa_qr_url: e.target.value })} className="rounded-lg border border-slate-200 px-3 py-1.5 sm:col-span-2" />
+              </div>
+            </div>
+
+            {/* JazzCash */}
+            <div className="rounded-xl border border-slate-200 p-3 space-y-2">
+              <label className="flex items-center gap-2 font-extrabold text-rose-700">
+                <input
+                  type="checkbox"
+                  checked={!!payForm.jazzcash_enabled}
+                  onChange={(e) => setPayForm({ ...payForm, jazzcash_enabled: e.target.checked })}
+                  className="accent-rose-600"
+                />
+                JazzCash Wallet
+              </label>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <input placeholder="Account Title" value={payForm.jazzcash_account_title} onChange={(e) => setPayForm({ ...payForm, jazzcash_account_title: e.target.value })} className="rounded-lg border border-slate-200 px-3 py-1.5" />
+                <input placeholder="JazzCash Number" value={payForm.jazzcash_number} onChange={(e) => setPayForm({ ...payForm, jazzcash_number: e.target.value })} className="rounded-lg border border-slate-200 px-3 py-1.5" />
+                <input placeholder="QR Code Image URL (optional)" value={payForm.jazzcash_qr_url} onChange={(e) => setPayForm({ ...payForm, jazzcash_qr_url: e.target.value })} className="rounded-lg border border-slate-200 px-3 py-1.5 sm:col-span-2" />
+              </div>
+            </div>
+
+            {/* Bank Transfer */}
+            <div className="rounded-xl border border-slate-200 p-3 space-y-2">
+              <label className="flex items-center gap-2 font-extrabold text-sky-700">
+                <input
+                  type="checkbox"
+                  checked={!!payForm.bank_enabled}
+                  onChange={(e) => setPayForm({ ...payForm, bank_enabled: e.target.checked })}
+                  className="accent-sky-600"
+                />
+                Bank Account Transfer
+              </label>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <input placeholder="Bank Name (e.g. Meezan, HBL)" value={payForm.bank_name} onChange={(e) => setPayForm({ ...payForm, bank_name: e.target.value })} className="rounded-lg border border-slate-200 px-3 py-1.5" />
+                <input placeholder="Account Title" value={payForm.bank_account_title} onChange={(e) => setPayForm({ ...payForm, bank_account_title: e.target.value })} className="rounded-lg border border-slate-200 px-3 py-1.5" />
+                <input placeholder="IBAN / Account Number" value={payForm.bank_iban} onChange={(e) => setPayForm({ ...payForm, bank_iban: e.target.value })} className="rounded-lg border border-slate-200 px-3 py-1.5 sm:col-span-2" />
+                <input placeholder="Bank QR Image URL (optional)" value={payForm.bank_qr_url} onChange={(e) => setPayForm({ ...payForm, bank_qr_url: e.target.value })} className="rounded-lg border border-slate-200 px-3 py-1.5 sm:col-span-2" />
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1 block font-bold text-slate-700">Payment Instructions (optional)</label>
+              <textarea
+                rows={2}
+                placeholder="e.g. Share screenshot on WhatsApp after sending payment."
+                value={payForm.payment_instructions}
+                onChange={(e) => setPayForm({ ...payForm, payment_instructions: e.target.value })}
+                className="w-full rounded-xl border border-slate-200 px-3 py-2"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setPayModalRest(null)} className="rounded-xl border border-slate-200 px-4 py-2 font-bold">Cancel</button>
+              <button type="submit" disabled={savingPay} className="rounded-xl bg-sky-600 px-5 py-2 font-bold text-white hover:bg-sky-700">
+                {savingPay ? 'Saving...' : 'Save Payment Details'}
+              </button>
             </div>
           </form>
         </div>

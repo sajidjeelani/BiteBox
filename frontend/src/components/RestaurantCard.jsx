@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Star, Clock, Bike, Utensils, Check, ArrowRight, MapPin } from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext';
 import { getRestaurantBanner } from '../utils/foodImages';
 
 const BANNER_PALETTES = [
@@ -12,6 +13,7 @@ const BANNER_PALETTES = [
 ];
 
 export default function RestaurantCard({ restaurant, index = 0 }) {
+  const { t } = useLanguage();
   const [imgError, setImgError] = useState(false);
   const palette = BANNER_PALETTES[index % BANNER_PALETTES.length];
   const deliveryMins = Number(restaurant.estimated_delivery_minutes || 30);
@@ -44,17 +46,17 @@ export default function RestaurantCard({ restaurant, index = 0 }) {
           {restaurant.is_featured && (
             <span className="inline-flex items-center gap-1 rounded-full bg-orange-500 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white shadow-xs">
               <Star className="h-2.5 w-2.5 fill-white text-white" />
-              Featured
+              {t('featured')}
             </span>
           )}
           {restaurant.is_zero_commission && (
             <span className="inline-flex items-center rounded-full bg-emerald-600 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white shadow-xs">
-              0% Commission
+              {t('zero_commission')}
             </span>
           )}
           {!restaurant.is_open && (
             <span className="rounded-full bg-slate-900/90 px-2.5 py-0.5 text-[10px] font-bold uppercase text-white">
-              Closed
+              {t('closed')}
             </span>
           )}
         </div>
@@ -68,7 +70,7 @@ export default function RestaurantCard({ restaurant, index = 0 }) {
         {/* Bottom-right delivery fee pill */}
         <span className="absolute bottom-3 right-3 inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-bold text-slate-800 shadow-xs">
           <Bike className="h-3 w-3 text-orange-500" />
-          Rs. {Number(restaurant.delivery_fee).toLocaleString()} Delivery
+          Rs. {Number(restaurant.delivery_fee).toLocaleString()} {t('delivery_word')}
         </span>
       </div>
 
@@ -104,7 +106,7 @@ export default function RestaurantCard({ restaurant, index = 0 }) {
             </span>
           ))}
           <span className="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
-            0% Markup
+            {t('zero_markup')}
           </span>
         </div>
 
@@ -112,10 +114,10 @@ export default function RestaurantCard({ restaurant, index = 0 }) {
         <div className="mt-auto mt-4 flex items-center justify-between border-t border-slate-100 pt-3.5">
           <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-600">
             <Check className="h-3.5 w-3.5 stroke-[2.5]" />
-            Exact Menu Prices
+            {t('exact_menu_prices')}
           </span>
           <span className="inline-flex items-center gap-1 rounded-full bg-slate-900 px-3 py-1.5 text-[11px] font-bold text-white transition group-hover:bg-orange-500">
-            View Menu
+            {t('view_menu')}
             <ArrowRight className="h-3 w-3" />
           </span>
         </div>

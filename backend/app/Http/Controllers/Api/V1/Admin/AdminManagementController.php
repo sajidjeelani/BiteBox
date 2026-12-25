@@ -9,6 +9,7 @@ use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
 
 class AdminManagementController extends BaseAdminController
 {
@@ -91,7 +92,7 @@ class AdminManagementController extends BaseAdminController
         }
 
         $request->validate([
-            'file' => 'required|image|mimes:png,jpg,jpeg,webp,ico,svg|max:2048',
+            'file' => 'required|image|mimes:png,jpg,jpeg,webp,ico|max:2048',
             'type' => 'nullable|in:logo,favicon',
         ]);
 
@@ -102,7 +103,11 @@ class AdminManagementController extends BaseAdminController
             mkdir($dir, 0755, true);
         }
 
-        $filename = $prefix . '_' . time() . '.' . $file->getClientOriginalExtension();
+        $ext = strtolower($file->getClientOriginalExtension() ?: 'png');
+        if (! in_array($ext, ['png', 'jpg', 'jpeg', 'webp', 'ico'], true)) {
+            $ext = 'png';
+        }
+        $filename = $prefix . '_' . time() . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
         $file->move($dir, $filename);
 
         return $this->successResponse([
@@ -165,7 +170,7 @@ class AdminManagementController extends BaseAdminController
             'password' => 'required|string|min:6',
             'is_super_admin' => 'boolean',
             'permissions' => 'nullable|array',
-            'permissions.*' => 'string',
+            'permissions.*' => ['string', Rule::in(User::ADMIN_PERMISSIONS)],
         ]);
 
         $admin = User::create([
@@ -212,7 +217,7 @@ class AdminManagementController extends BaseAdminController
         $data = $request->validate([
             'is_active' => 'sometimes|boolean',
             'permissions' => 'sometimes|array',
-            'permissions.*' => 'string',
+            'permissions.*' => ['string', Rule::in(User::ADMIN_PERMISSIONS)],
         ]);
 
         $user->update($data);

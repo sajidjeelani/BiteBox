@@ -27,6 +27,8 @@ export default function BecomeRiderPage() {
     nic_front: null,
     nic_back: null,
     licence: null,
+    bike_document: null,
+    plate_photo: null,
   });
   const [livePhotoBase64, setLivePhotoBase64] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -63,6 +65,8 @@ export default function BecomeRiderPage() {
       fd.append('nic_front', files.nic_front);
       fd.append('nic_back', files.nic_back);
       fd.append('licence', files.licence);
+      if (files.bike_document) fd.append('bike_document', files.bike_document);
+      if (files.plate_photo) fd.append('plate_photo', files.plate_photo);
       fd.append('live_photo_base64', livePhotoBase64);
 
       await api.post('/driver-requests', fd, {
@@ -186,8 +190,8 @@ export default function BecomeRiderPage() {
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-bold text-slate-700">Vehicle Plate Number</label>
-              <input placeholder="e.g. SKR-1234" value={form.vehicle_number} onChange={(e) => setForm({ ...form, vehicle_number: e.target.value })} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs outline-none focus:border-orange-400" />
+              <label className="mb-1 block text-xs font-bold text-slate-700">Number Plate Number *</label>
+              <input required={form.vehicle_type !== 'bicycle'} placeholder="e.g. SKR-1234" value={form.vehicle_number} onChange={(e) => setForm({ ...form, vehicle_number: e.target.value })} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs outline-none focus:border-orange-400" />
             </div>
             <div>
               <label className="mb-1 block text-xs font-bold text-slate-700">Emergency Contact Name</label>
@@ -204,11 +208,13 @@ export default function BecomeRiderPage() {
           <h2 className="border-b border-slate-100 pb-2 text-sm font-extrabold text-slate-900">
             3. Required Documents &amp; Live Camera Photo
           </h2>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {[
               { key: 'nic_front', label: 'NIC Front Photo *' },
               { key: 'nic_back', label: 'NIC Back Photo *' },
               { key: 'licence', label: 'Driving Licence *' },
+              { key: 'bike_document', label: 'Bike Registration / Documents' },
+              { key: 'plate_photo', label: 'Number Plate Photo' },
             ].map(({ key, label }) => (
               <label
                 key={key}
@@ -216,7 +222,7 @@ export default function BecomeRiderPage() {
               >
                 <Upload className="mb-1.5 h-5 w-5 text-slate-400" />
                 <span className="text-xs font-bold text-slate-800">{label}</span>
-                <span className="mt-1 truncate max-w-full text-[10px] text-slate-500">
+                <span className="mt-1 max-w-full truncate text-[10px] text-slate-500">
                   {files[key] ? files[key].name : 'Tap to upload image'}
                 </span>
                 <input

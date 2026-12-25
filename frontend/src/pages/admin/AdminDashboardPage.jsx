@@ -94,7 +94,7 @@ export default function AdminDashboardPage() {
           to="/admin/live-orders"
           className="flex items-center gap-1.5 rounded-xl bg-orange-500 px-4 py-2 text-xs font-bold text-white hover:bg-orange-600"
         >
-          <span>Open Live Orders (Ezdash)</span>
+          <span>Open Live Orders</span>
           <ArrowRight className="h-3.5 w-3.5" />
         </Link>
       </div>

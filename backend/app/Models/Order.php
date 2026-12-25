@@ -17,6 +17,7 @@ class Order extends Model
      */
     public const STATUSES = [
         'pending',
+        'ordered',
         'confirmed',
         'preparing',
         'ready_for_pickup',
@@ -27,6 +28,28 @@ class Order extends Model
 
     public const ACTIVE_STATUSES = [
         'pending',
+        'ordered',
+        'confirmed',
+        'preparing',
+        'ready_for_pickup',
+        'out_for_delivery',
+    ];
+
+    /**
+     * Statuses visible to Restaurant / Vendor accounts (excludes admin-only 'pending' pre-dispatch orders).
+     */
+    public const VENDOR_VISIBLE_STATUSES = [
+        'ordered',
+        'confirmed',
+        'preparing',
+        'ready_for_pickup',
+        'out_for_delivery',
+        'delivered',
+        'cancelled',
+    ];
+
+    public const VENDOR_ACTIVE_STATUSES = [
+        'ordered',
         'confirmed',
         'preparing',
         'ready_for_pickup',
@@ -35,12 +58,32 @@ class Order extends Model
 
     public const STATUS_LABELS = [
         'pending' => 'Pending',
+        'ordered' => 'Ordered',
         'confirmed' => 'Confirmed',
         'preparing' => 'Preparing',
         'ready_for_pickup' => 'Ready for Pickup',
-        'out_for_delivery' => 'Out for Delivery',
+        'out_for_delivery' => 'Picked Up',
         'delivered' => 'Delivered',
         'cancelled' => 'Cancelled',
+    ];
+
+    /**
+     * Vendor-facing labels: 'ordered' (dispatched by Super Admin) is shown to restaurants as 'Pending'.
+     */
+    public const VENDOR_STATUS_LABELS = [
+        'ordered' => 'Pending',
+        'confirmed' => 'Confirmed',
+        'preparing' => 'Preparing',
+        'ready_for_pickup' => 'Ready for Pickup',
+        'out_for_delivery' => 'Picked Up',
+        'delivered' => 'Delivered',
+        'cancelled' => 'Cancelled',
+    ];
+
+    public const DRIVER_STATUS_LABELS = [
+        'at_restaurant' => 'At Restaurant',
+        'leaving_restaurant' => 'Leaving Restaurant',
+        'delivered' => 'Delivered',
     ];
 
     protected $fillable = [
@@ -67,6 +110,8 @@ class Order extends Model
         'payment_method',
         'payment_status',
         'status',
+        'driver_status',
+        'driver_status_updated_at',
         'estimated_prep_minutes',
         'customer_notes',
         'invoice_number',
@@ -95,6 +140,7 @@ class Order extends Model
             'invoice_sent_at' => 'datetime',
             'placed_at' => 'datetime',
             'pickup_time' => 'datetime',
+            'driver_status_updated_at' => 'datetime',
             'delivered_at' => 'datetime',
             'cancelled_at' => 'datetime',
         ];

@@ -13,6 +13,7 @@ import {
   Utensils,
 } from 'lucide-react';
 import api from '../services/api';
+import { useLanguage } from '../context/LanguageContext';
 
 function PlaceIcon({ category }) {
   switch (category) {
@@ -50,6 +51,7 @@ function PlaceIcon({ category }) {
 }
 
 export default function AreaSelector({ location }) {
+  const { t } = useLanguage();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [remoteResults, setRemoteResults] = useState([]);
@@ -154,10 +156,10 @@ export default function AreaSelector({ location }) {
         ) : (
           <MapPin className="h-4 w-4 shrink-0 text-orange-500" />
         )}
-        <span className="text-slate-500">Delivering to:</span>
+        <span className="text-slate-500">{t('delivering_to')}</span>
         <span className="max-w-[185px] truncate font-bold text-slate-900">
           {location.detecting
-            ? 'Finding location...'
+            ? t('finding_location')
             : location.selectedArea || `Military Road, ${cityName}`}
         </span>
         <ChevronDown
@@ -173,7 +175,7 @@ export default function AreaSelector({ location }) {
           {/* Header + Search */}
           <div className="border-b border-slate-100 bg-slate-50/70 p-3">
             <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-              Select Delivery Area ({cityName})
+              {t('select_delivery_area')} ({cityName})
             </p>
             <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 focus-within:border-orange-400 focus-within:ring-2 focus-within:ring-orange-100">
               <Search className="h-3.5 w-3.5 shrink-0 text-slate-400" />
@@ -182,7 +184,7 @@ export default function AreaSelector({ location }) {
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder={`Search hospital, school, shop, area...`}
+                placeholder={t('search_area_placeholder')}
                 className="w-full bg-transparent text-xs text-slate-800 placeholder:text-slate-400 outline-none"
               />
               {searchingRemote && (

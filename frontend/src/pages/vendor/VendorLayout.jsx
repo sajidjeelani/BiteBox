@@ -18,6 +18,8 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useSettings } from '../../context/SettingsContext';
+import { useLanguage } from '../../context/LanguageContext';
+import LanguageToggle from '../../components/LanguageToggle';
 import api from '../../services/api';
 import {
   enableLiveAlerts,
@@ -28,18 +30,27 @@ import {
   unlockAudio,
 } from '../../utils/liveAlerts';
 
+const GreenDotIcon = () => (
+  <span className="relative flex h-3 w-3 shrink-0 items-center justify-center">
+    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+    <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
+  </span>
+);
+
 const NAV_ITEMS = [
-  { to: '/vendor', label: 'Dashboard', icon: LayoutDashboard, end: true },
-  { to: '/vendor/orders', label: 'Orders & Invoices', icon: ClipboardList },
-  { to: '/vendor/menu', label: 'Menu & Options', icon: UtensilsCrossed },
-  { to: '/vendor/ads', label: 'Advertisements', icon: Megaphone },
-  { to: '/vendor/payments', label: 'Payments & QR', icon: CreditCard },
-  { to: '/vendor/settings', label: 'Restaurant Profile', icon: Settings },
+  { to: '/vendor', labelKey: 'dashboard', icon: LayoutDashboard, end: true },
+  { to: '/vendor/live-orders', labelKey: 'live_orders', icon: GreenDotIcon },
+  { to: '/vendor/orders', labelKey: 'orders_invoices', icon: ClipboardList },
+  { to: '/vendor/menu', labelKey: 'menu_options', icon: UtensilsCrossed },
+  { to: '/vendor/ads', labelKey: 'advertisements', icon: Megaphone },
+  { to: '/vendor/payments', labelKey: 'payments_qr', icon: CreditCard },
+  { to: '/vendor/settings', labelKey: 'restaurant_profile', icon: Settings },
 ];
 
 export default function VendorLayout() {
   const { user, logout, loading } = useAuth();
   const { settings, formatPrice } = useSettings();
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [restaurant, setRestaurant] = useState(null);
@@ -74,8 +85,11 @@ export default function VendorLayout() {
         const newlyApproved = [];
         for (const o of orders) {
           const prevStatus = seenStatusesRef.current.get(o.id);
-          // Alert when an order transitions to 'confirmed' (approved by admin) OR appears directly as 'confirmed'
-          if (o.status === 'confirmed' && prevStatus !== 'confirmed') {
+          // Alert when Super Admin dispatches an order ('ordered', shown to restaurant as Pending) or confirms it
+          if (
+            (o.status === 'ordered' && prevStatus !== 'ordered') ||
+            (o.status === 'confirmed' && prevStatus !== 'confirmed')
+          ) {
             newlyApproved.push(o);
           }
           seenStatusesRef.current.set(o.id, o.status);
@@ -86,7 +100,7 @@ export default function VendorLayout() {
           window.dispatchEvent(new CustomEvent('bitebox:vendor-orders-updated'));
 
           newlyApproved.slice(0, 3).forEach((o) => {
-            const title = `Order Approved! #${o.order_number}`;
+            const title = `New Pending Order! #${o.order_number}`;
             const body = `${o.customer_name || 'Customer'} • ${formatPrice(o.total_amount || 0)} — Ready to prepare`;
             showWindowsNotification(title, body, () => navigate(`/vendor/orders/${o.id}`));
             const toastId = `${o.id}-${Date.now()}`;
@@ -261,7 +275,7 @@ export default function VendorLayout() {
 
       {/* Navigation */}
       <nav className="mt-4 flex-1 space-y-1 px-3">
-        {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
+        {NAV_ITEMS.map(({ to, labelKey, icon: Icon, end }) => (
           <NavLink
             key={to}
             to={to}
@@ -276,7 +290,7 @@ export default function VendorLayout() {
             }
           >
             <Icon className="h-4 w-4 shrink-0" />
-            <span>{label}</span>
+            <span>{t(labelKey)}</span>
           </NavLink>
         ))}
       </nav>
@@ -289,7 +303,7 @@ export default function VendorLayout() {
             className="flex items-center gap-2.5 rounded-xl px-3.5 py-2 text-xs font-semibold text-slate-300 transition hover:bg-slate-800 hover:text-white"
           >
             <ExternalLink className="h-4 w-4" />
-            <span>View Public Page</span>
+            <span>{t('view_public_page')}</span>
           </Link>
         )}
         <button
@@ -301,7 +315,7 @@ export default function VendorLayout() {
           className="flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2 text-xs font-semibold text-rose-300 transition hover:bg-rose-500/10 hover:text-rose-200"
         >
           <LogOut className="h-4 w-4" />
-          <span>Sign Out</span>
+          <span>{t('sign_out')}</span>
         </button>
       </div>
     </div>
@@ -345,6 +359,8 @@ export default function VendorLayout() {
           </div>
 
           <div className="flex items-center gap-2.5">
+            <LanguageToggle compact />
+
             <button
               type="button"
               onClick={handleEnableAlerts}
@@ -361,7 +377,7 @@ export default function VendorLayout() {
                 <Bell className="h-3.5 w-3.5" />
               )}
               <span className="hidden sm:inline">
-                {notifPerm === 'granted' ? 'Alerts ON' : 'Enable Alerts'}
+                {notifPerm === 'granted' ? t('alerts_on') : t('enable_alerts')}
               </span>
             </button>
 
@@ -377,7 +393,7 @@ export default function VendorLayout() {
                 }`}
               >
                 <Power className="h-3.5 w-3.5" />
-                <span>{restaurant.is_open ? 'Online' : 'Offline'}</span>
+                <span>{restaurant.is_open ? t('online') : t('offline')}</span>
               </button>
             )}
           </div>

@@ -26,8 +26,10 @@ class AdminLiveOrderController extends BaseAdminController
         $todayStart = $now->copy()->startOfDay();
 
         $totalOrders = Order::count();
+        $totalCancelled = Order::where('status', 'cancelled')->count();
         $todayTotal = Order::where('placed_at', '>=', $todayStart)->count();
         $todayCancelled = Order::where('placed_at', '>=', $todayStart)->where('status', 'cancelled')->count();
+        $cancelledCount = $scope === 'today' ? $todayCancelled : $totalCancelled;
 
         $query = Order::with([
             'items',
@@ -38,7 +40,8 @@ class AdminLiveOrderController extends BaseAdminController
         ])->latest('placed_at');
 
         if ($scope === 'today') {
-            $query->where('placed_at', '>=', $todayStart);
+            $query->where('placed_at', '>=', $todayStart)
+                ->whereIn('status', Order::ACTIVE_STATUSES);
         } elseif ($scope === 'active') {
             $query->whereIn('status', Order::ACTIVE_STATUSES);
         }
@@ -71,12 +74,14 @@ class AdminLiveOrderController extends BaseAdminController
                 $now->format('M j'),
                 $totalOrders,
                 $todayTotal,
-                $todayCancelled
+                $cancelledCount
             ),
             'counts' => [
                 'total' => $totalOrders,
                 'today' => $todayTotal,
                 'cancelled_today' => $todayCancelled,
+                'cancelled_total' => $totalCancelled,
+                'cancelled' => $cancelledCount,
             ],
             'store_status' => SystemSetting::ordersStatus(),
             'drivers' => $drivers,
@@ -158,6 +163,10 @@ class AdminLiveOrderController extends BaseAdminController
     {
         if ($denied = $this->ensureAdmin($request, 'orders')) {
             return $denied;
+        }
+
+        if ($order->status === 'delivered') {
+            return $this->errorResponse('Driver cannot be changed for a delivered order.', null, 422);
         }
 
         $data = $request->validate([
@@ -278,6 +287,10 @@ class AdminLiveOrderController extends BaseAdminController
             'order_number' => $o->order_number,
             'status' => $o->status,
             'status_label' => Order::STATUS_LABELS[$o->status] ?? $o->status,
+            'driver_status' => $o->driver_status,
+            'driver_status_label' => $o->driver_status
+                ? (Order::DRIVER_STATUS_LABELS[$o->driver_status] ?? ucfirst(str_replace('_', ' ', $o->driver_status)))
+                : null,
             'placed_at' => $placedAt?->toIso8601String(),
             'pickup_time' => $o->pickup_time?->toIso8601String(),
             'delivered_at' => $deliveredAt?->toIso8601String(),

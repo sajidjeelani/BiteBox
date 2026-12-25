@@ -126,7 +126,7 @@ class OrderService
                 'discount_amount' => $discountAmount,
                 'tax_amount' => $taxAmount,
                 'total_amount' => $totalAmount,
-                'payment_method' => 'cod',
+                'payment_method' => $data['payment_method'] ?? 'cod',
                 'payment_status' => 'pending',
                 'status' => 'pending',
                 'customer_notes' => $data['customer_notes'] ?? null,
@@ -139,24 +139,35 @@ class OrderService
                 ]));
             }
 
+            $method = $data['payment_method'] ?? 'cod';
+            $isDirect = $method !== 'cod';
+            $targetLabel = ! empty($data['payment_target']) ? ucfirst($data['payment_target']) : 'Account';
+            $logNote = $isDirect
+                ? "Order placed via Direct Payment ({$method} to {$targetLabel})."
+                : 'Order placed via Cash on Delivery (COD).';
+
             OrderStatusLog::create([
                 'order_id' => $order->id,
                 'status' => 'pending',
                 'changed_by' => $customer->id,
-                'note' => 'Order placed via Cash on Delivery (COD).',
+                'note' => $logNote,
                 'created_at' => now(),
             ]);
 
             Payment::create([
                 'order_id' => $order->id,
                 'user_id' => $customer->id,
-                'payment_method' => 'cod',
+                'payment_method' => $method,
                 'status' => 'pending',
                 'amount' => $totalAmount,
                 'currency_code' => $restaurant->city?->currency_code ?? 'PKR',
-                'transaction_reference' => 'COD-' . $orderNumber,
+                'transaction_reference' => ($data['payment_reference'] ?? null)
+                    ?: (($isDirect ? 'DIR-' : 'COD-') . $orderNumber),
                 'metadata' => [
                     'source' => 'customer_web_app',
+                    'is_direct_payment' => $isDirect,
+                    'payment_target' => $data['payment_target'] ?? null,
+                    'payment_target_driver_id' => $data['payment_target_driver_id'] ?? null,
                 ],
             ]);
 

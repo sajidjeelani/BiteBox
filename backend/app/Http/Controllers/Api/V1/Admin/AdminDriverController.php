@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\Admin;
 use App\Models\City;
 use App\Models\DriverJoinRequest;
 use App\Models\DriverProfile;
+use App\Models\DriverProfileChangeRequest;
 use App\Models\DriverReview;
 use App\Models\Order;
 use App\Models\User;
@@ -28,6 +29,9 @@ class AdminDriverController extends BaseAdminController
 
         if ($request->hasFile($field)) {
             $file = $request->file($field);
+            if (! $file->isValid()) {
+                return null;
+            }
             $ext = strtolower($file->getClientOriginalExtension() ?: 'jpg');
             if (! in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
                 $ext = 'jpg';
@@ -38,11 +42,20 @@ class AdminDriverController extends BaseAdminController
         }
 
         $dataUrl = $request->input($field . '_base64');
-        if (is_string($dataUrl) && str_starts_with($dataUrl, 'data:image/')) {
-            [$meta, $encoded] = explode(',', $dataUrl, 2);
-            $ext = str_contains($meta, 'png') ? 'png' : (str_contains($meta, 'webp') ? 'webp' : 'jpg');
+        if (
+            is_string($dataUrl)
+            && str_contains($dataUrl, ',')
+            && preg_match('/^data:image\/(jpeg|jpg|png|webp);base64,/', $dataUrl, $matches)
+        ) {
+            [, $encoded] = explode(',', $dataUrl, 2);
             $bytes = base64_decode($encoded, true);
-            if ($bytes !== false && strlen($bytes) > 0 && strlen($bytes) <= 6 * 1024 * 1024) {
+            if (
+                $bytes !== false
+                && strlen($bytes) > 0
+                && strlen($bytes) <= 6 * 1024 * 1024
+                && @getimagesizefromstring($bytes) !== false
+            ) {
+                $ext = $matches[1] === 'jpeg' ? 'jpg' : $matches[1];
                 $name = $prefix . '_' . time() . '_' . Str::random(6) . '.' . $ext;
                 file_put_contents($dir . DIRECTORY_SEPARATOR . $name, $bytes);
                 return url('uploads/drivers/' . $name);
@@ -74,6 +87,8 @@ class AdminDriverController extends BaseAdminController
             'nic_front' => 'required|image|mimes:jpg,jpeg,png,webp|max:4096',
             'nic_back' => 'required|image|mimes:jpg,jpeg,png,webp|max:4096',
             'licence' => 'required|image|mimes:jpg,jpeg,png,webp|max:4096',
+            'bike_document' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:4096',
+            'plate_photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:4096',
             'live_photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:4096',
             'live_photo_base64' => 'nullable|string',
         ]);
@@ -89,6 +104,8 @@ class AdminDriverController extends BaseAdminController
         $nicFront = $this->saveDriverFile($request, 'nic_front', 'nic_front');
         $nicBack = $this->saveDriverFile($request, 'nic_back', 'nic_back');
         $licence = $this->saveDriverFile($request, 'licence', 'licence');
+        $bikeDoc = $this->saveDriverFile($request, 'bike_document', 'bike_doc');
+        $platePhoto = $this->saveDriverFile($request, 'plate_photo', 'plate_photo');
         $livePhoto = $this->saveDriverFile($request, 'live_photo', 'live_photo');
 
         if (! $livePhoto) {
@@ -112,6 +129,8 @@ class AdminDriverController extends BaseAdminController
             'nic_front_path' => $nicFront,
             'nic_back_path' => $nicBack,
             'licence_path' => $licence,
+            'bike_document_path' => $bikeDoc,
+            'plate_photo_path' => $platePhoto,
             'live_photo_path' => $livePhoto,
             'status' => 'pending',
         ]);
@@ -213,6 +232,8 @@ class AdminDriverController extends BaseAdminController
                 'nic_front_path' => $joinRequest->nic_front_path,
                 'nic_back_path' => $joinRequest->nic_back_path,
                 'licence_path' => $joinRequest->licence_path,
+                'bike_document_path' => $joinRequest->bike_document_path,
+                'plate_photo_path' => $joinRequest->plate_photo_path,
                 'live_photo_path' => $joinRequest->live_photo_path,
                 'approved_at' => now(),
             ]);
@@ -260,7 +281,10 @@ class AdminDriverController extends BaseAdminController
         }
 
         $users = $query->orderByDesc('is_online')->orderBy('name')->get();
-        $profiles = DriverProfile::whereIn('user_id', $users->pluck('id'))->get()->keyBy('user_id');
+        $profiles = DriverProfile::with('package:id,name,slug,price,duration_days')
+            ->whereIn('user_id', $users->pluck('id'))
+            ->get()
+            ->keyBy('user_id');
 
         $drivers = $users->map(function ($d) use ($profiles) {
             $profile = $profiles->get($d->id);
@@ -274,10 +298,19 @@ class AdminDriverController extends BaseAdminController
                 'vehicle_type' => $profile?->vehicle_type ?? 'bike',
                 'vehicle_number' => $profile?->vehicle_number,
                 'cnic_number' => $profile?->cnic_number,
+                'package_id' => $profile?->package_id,
+                'package' => $profile?->package ? [
+                    'id' => $profile->package->id,
+                    'name' => $profile->package->name,
+                    'slug' => $profile->package->slug,
+                    'price' => (float) $profile->package->price,
+                    'duration_days' => (int) $profile->package->duration_days,
+                ] : null,
                 'live_photo_path' => $profile?->live_photo_path,
                 'has_documents' => (bool) ($profile?->nic_front_path || $profile?->licence_path),
                 'is_online' => (bool) $d->is_online,
                 'is_active' => (bool) $d->is_active,
+                'allow_direct_payment' => (bool) ($profile?->allow_direct_payment ?? false),
                 'rating' => $avgRating ? round((float) $avgRating, 1) : null,
                 'active_orders' => Order::where('rider_id', $d->id)->whereIn('status', Order::ACTIVE_STATUSES)->count(),
                 'delivered_orders' => Order::where('rider_id', $d->id)->where('status', 'delivered')->count(),
@@ -337,6 +370,23 @@ class AdminDriverController extends BaseAdminController
             ],
             'is_online' => (bool) $user->is_online,
             'is_active' => (bool) $user->is_active,
+            'allow_direct_payment' => (bool) ($profile?->allow_direct_payment ?? false),
+            'payment_settings' => $profile?->payment_settings ?? [
+                'easypaisa_enabled' => false,
+                'easypaisa_account_title' => '',
+                'easypaisa_number' => '',
+                'easypaisa_qr_url' => null,
+                'jazzcash_enabled' => false,
+                'jazzcash_account_title' => '',
+                'jazzcash_number' => '',
+                'jazzcash_qr_url' => null,
+                'bank_enabled' => false,
+                'bank_name' => '',
+                'bank_account_title' => '',
+                'bank_iban' => '',
+                'bank_qr_url' => null,
+                'payment_instructions' => '',
+            ],
             'approved_at' => $profile?->approved_at?->toDateTimeString(),
             'created_at' => $user->created_at?->toDateTimeString(),
             'stats' => [
@@ -456,5 +506,148 @@ class AdminDriverController extends BaseAdminController
             ->get();
 
         return $this->successResponse($reviews, 'Driver reviews retrieved.');
+    }
+
+    /**
+     * ADMIN: List profile edit/change requests submitted by approved drivers.
+     */
+    public function listChangeRequests(Request $request): JsonResponse
+    {
+        if ($denied = $this->ensureAdmin($request, 'drivers')) {
+            return $denied;
+        }
+
+        $status = $request->query('status', 'pending');
+        $query = DriverProfileChangeRequest::with(['driver:id,name,email,phone', 'reviewer:id,name'])
+            ->latest();
+
+        if ($status && $status !== 'all') {
+            $query->where('status', $status);
+        }
+
+        $requests = $query->get();
+
+        return $this->successResponse([
+            'requests' => $requests,
+            'counts' => [
+                'pending' => DriverProfileChangeRequest::where('status', 'pending')->count(),
+                'approved' => DriverProfileChangeRequest::where('status', 'approved')->count(),
+                'rejected' => DriverProfileChangeRequest::where('status', 'rejected')->count(),
+            ],
+        ], 'Driver profile change requests retrieved.');
+    }
+
+    /**
+     * ADMIN: Approve (and auto-apply for text fields) or reject a driver profile change request.
+     */
+    public function reviewChangeRequest(Request $request, DriverProfileChangeRequest $changeRequest): JsonResponse
+    {
+        if ($denied = $this->ensureAdmin($request, 'drivers')) {
+            return $denied;
+        }
+
+        $data = $request->validate([
+            'action' => 'required|in:approve,reject',
+            'admin_note' => 'nullable|string|max:500',
+        ]);
+
+        if ($changeRequest->status !== 'pending') {
+            return $this->errorResponse('This request has already been reviewed.', null, 422);
+        }
+
+        if ($data['action'] === 'approve') {
+            $driver = User::find($changeRequest->driver_id);
+            $profile = DriverProfile::where('user_id', $changeRequest->driver_id)->first();
+
+            if ($driver && $changeRequest->field_name === 'phone') {
+                $driver->update(['phone' => $changeRequest->requested_value]);
+            } elseif ($profile && in_array($changeRequest->field_name, [
+                'address', 'cnic_number', 'licence_number', 'vehicle_type',
+                'vehicle_number', 'emergency_contact_name', 'emergency_contact_phone',
+            ], true)) {
+                $profile->update([$changeRequest->field_name => $changeRequest->requested_value]);
+            }
+        }
+
+        $changeRequest->update([
+            'status' => $data['action'] === 'approve' ? 'approved' : 'rejected',
+            'admin_note' => $data['admin_note'] ?? null,
+            'reviewed_by' => $request->user()->id,
+            'reviewed_at' => now(),
+        ]);
+
+        return $this->successResponse(
+            $changeRequest->fresh(['driver:id,name,email,phone', 'reviewer:id,name']),
+            $data['action'] === 'approve'
+                ? 'Change request approved.'
+                : 'Change request rejected.'
+        );
+    }
+
+    /**
+     * ADMIN: Toggle allow_direct_payment and/or save bank/wallet/QR payment details for a driver.
+     */
+    public function updatePaymentSettings(Request $request, User $user): JsonResponse
+    {
+        if ($denied = $this->ensureAdmin($request, 'drivers')) {
+            return $denied;
+        }
+
+        if ($user->role !== 'rider') {
+            return $this->errorResponse('User is not a delivery driver.', null, 404);
+        }
+
+        $data = $request->validate([
+            'allow_direct_payment' => 'sometimes|boolean',
+            'payment_settings' => 'sometimes|array',
+        ]);
+
+        $profile = DriverProfile::firstOrCreate(
+            ['user_id' => $user->id],
+            ['full_name' => $user->name, 'vehicle_type' => 'bike']
+        );
+
+        $updates = [];
+        if (array_key_exists('allow_direct_payment', $data)) {
+            $updates['allow_direct_payment'] = (bool) $data['allow_direct_payment'];
+        }
+        if (isset($data['payment_settings'])) {
+            $updates['payment_settings'] = array_merge($profile->payment_settings ?? [], $data['payment_settings']);
+        }
+
+        if (! empty($updates)) {
+            $profile->update($updates);
+        }
+
+        return $this->successResponse([
+            'id' => $user->id,
+            'allow_direct_payment' => (bool) $profile->allow_direct_payment,
+            'payment_settings' => $profile->payment_settings ?? [],
+        ], 'Driver direct payment settings updated.');
+    }
+
+    /**
+     * ADMIN: Upload a QR code image for a driver's direct payment method.
+     */
+    public function uploadPaymentQr(Request $request, User $user): JsonResponse
+    {
+        if ($denied = $this->ensureAdmin($request, 'drivers')) {
+            return $denied;
+        }
+
+        if ($user->role !== 'rider') {
+            return $this->errorResponse('User is not a delivery driver.', null, 404);
+        }
+
+        $request->validate([
+            'image' => 'required|image|mimes:jpg,jpeg,png,webp|max:4096',
+        ]);
+
+        $url = $this->saveDriverFile($request, 'image', 'driver_qr_' . $user->id);
+        if (! $url) {
+            return $this->errorResponse('Failed to upload QR image.', null, 422);
+        }
+
+        return $this->successResponse(['url' => $url], 'QR code image uploaded.');
     }
 }

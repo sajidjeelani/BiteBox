@@ -24,6 +24,8 @@ class DriverJoinRequest extends Model
         'nic_front_path',
         'nic_back_path',
         'licence_path',
+        'bike_document_path',
+        'plate_photo_path',
         'live_photo_path',
         'status',
         'admin_note',

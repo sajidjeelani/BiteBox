@@ -20,13 +20,18 @@ class VendorOrderController extends BaseVendorController
 
         $query = Order::with(['items', 'customer:id,name,email,phone', 'statusLogs', 'restaurant.primaryBranch'])
             ->where('restaurant_id', $restaurant->id)
+            ->whereIn('status', Order::VENDOR_VISIBLE_STATUSES)
             ->latest('placed_at');
 
         $status = $request->query('status');
         if ($status === 'active') {
-            $query->whereIn('status', Order::ACTIVE_STATUSES);
-        } elseif ($status && in_array($status, Order::STATUSES, true)) {
+            $query->whereIn('status', Order::VENDOR_ACTIVE_STATUSES);
+        } elseif ($status && in_array($status, Order::VENDOR_VISIBLE_STATUSES, true)) {
             $query->where('status', $status);
+        }
+
+        if ($request->boolean('today')) {
+            $query->where('placed_at', '>=', now()->startOfDay());
         }
 
         if ($search = trim((string) $request->query('q', ''))) {
@@ -44,8 +49,8 @@ class VendorOrderController extends BaseVendorController
             'orders' => $orders,
             'statuses' => array_map(fn ($s) => [
                 'value' => $s,
-                'label' => Order::STATUS_LABELS[$s] ?? ucfirst($s),
-            ], Order::STATUSES),
+                'label' => Order::VENDOR_STATUS_LABELS[$s] ?? ucfirst($s),
+            ], Order::VENDOR_VISIBLE_STATUSES),
         ], 'Orders retrieved successfully.');
     }
 
@@ -252,7 +257,11 @@ class VendorOrderController extends BaseVendorController
             'id' => $o->id,
             'order_number' => $o->order_number,
             'status' => $o->status,
-            'status_label' => Order::STATUS_LABELS[$o->status] ?? $o->status,
+            'status_label' => Order::VENDOR_STATUS_LABELS[$o->status] ?? (Order::STATUS_LABELS[$o->status] ?? $o->status),
+            'driver_status' => $o->driver_status,
+            'driver_status_label' => $o->driver_status
+                ? (Order::DRIVER_STATUS_LABELS[$o->driver_status] ?? ucfirst(str_replace('_', ' ', $o->driver_status)))
+                : null,
             'estimated_prep_minutes' => $o->estimated_prep_minutes,
             'delivery_mode' => $o->delivery_mode ?? 'bitebox_delivery',
             'customer_name' => $o->delivery_recipient_name,

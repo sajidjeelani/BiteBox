@@ -13,18 +13,20 @@ import {
 import api, { getApiErrorMessage } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import { useLanguage } from '../context/LanguageContext';
 
 const ORDER_STEPS = [
-  { key: 'pending', label: 'Placed' },
-  { key: 'confirmed', label: 'Confirmed' },
-  { key: 'preparing', label: 'Preparing' },
-  { key: 'ready_for_pickup', label: 'Ready' },
-  { key: 'out_for_delivery', label: 'On the way' },
-  { key: 'delivered', label: 'Delivered' },
+  { key: 'pending', labelKey: 'order_placed' },
+  { key: 'confirmed', labelKey: 'order_confirmed' },
+  { key: 'preparing', labelKey: 'order_preparing' },
+  { key: 'ready_for_pickup', labelKey: 'order_ready' },
+  { key: 'out_for_delivery', labelKey: 'order_on_the_way' },
+  { key: 'delivered', labelKey: 'order_delivered' },
 ];
 
 const STATUS_BADGE = {
-  pending: 'bg-amber-100 text-amber-800',
+  pending: 'bg-emerald-100 text-emerald-800',
+  ordered: 'bg-emerald-100 text-emerald-800',
   confirmed: 'bg-blue-100 text-blue-800',
   preparing: 'bg-indigo-100 text-indigo-800',
   ready_for_pickup: 'bg-purple-100 text-purple-800',
@@ -39,6 +41,7 @@ const STATUS_BADGE = {
 export default function ProfilePage({ location }) {
   const { user, isAuthenticated, loading: authLoading, refreshProfile } = useAuth();
   const { loadReorder } = useCart();
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -59,6 +62,20 @@ export default function ProfilePage({ location }) {
     is_default: false,
   });
   const [notice, setNotice] = useState('');
+
+  const loadOrders = useCallback(async () => {
+    if (!isAuthenticated) return;
+    try {
+      const [activeRes, historyRes] = await Promise.all([
+        api.get('/orders', { params: { scope: 'active' } }),
+        api.get('/orders', { params: { scope: 'history' } }),
+      ]);
+      setActiveOrders(activeRes.data?.data || []);
+      setHistoryOrders(historyRes.data?.data || []);
+    } catch {
+      // Ignore transient polling errors
+    }
+  }, [isAuthenticated]);
 
   const loadData = useCallback(async () => {
     if (!isAuthenticated) return;
@@ -85,6 +102,22 @@ export default function ProfilePage({ location }) {
     }
     loadData();
   }, [authLoading, isAuthenticated, user, navigate, loadData]);
+
+  // Auto-refresh order statuses & driver status every 4 seconds
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const poll = () => {
+      if (document.visibilityState === 'visible') {
+        loadOrders();
+      }
+    };
+    const interval = setInterval(poll, 4000);
+    document.addEventListener('visibilitychange', poll);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', poll);
+    };
+  }, [isAuthenticated, loadOrders]);
 
   const handleReorder = (order) => {
     if (loadReorder(order)) {
@@ -137,18 +170,18 @@ export default function ProfilePage({ location }) {
   };
 
   const tabs = [
-    { id: 'active', label: `Active Orders (${activeOrders.length})`, icon: Clock },
-    { id: 'history', label: `Order History (${historyOrders.length})`, icon: History },
-    { id: 'payments', label: 'Payments / COD', icon: CreditCard },
-    { id: 'addresses', label: 'Addresses', icon: MapPin },
-    { id: 'account', label: 'Account', icon: User },
+    { id: 'active', label: `${t('active_orders')} (${activeOrders.length})`, icon: Clock },
+    { id: 'history', label: `${t('order_history')} (${historyOrders.length})`, icon: History },
+    { id: 'payments', label: t('payments_cod'), icon: CreditCard },
+    { id: 'addresses', label: t('addresses'), icon: MapPin },
+    { id: 'account', label: t('account'), icon: User },
   ];
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
       <div className="mb-6 flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
         <div>
-          <h1 className="text-2xl font-extrabold text-slate-900">Hello, {user?.name}</h1>
+          <h1 className="text-2xl font-extrabold text-slate-900">{t('hello')}, {user?.name}</h1>
           <p className="text-sm text-slate-500">
             {user?.email} {user?.phone ? `• ${user.phone}` : ''}
           </p>
@@ -195,7 +228,13 @@ export default function ProfilePage({ location }) {
             </div>
           ) : (
             activeOrders.map((order) => {
-              const currentStepIdx = ORDER_STEPS.findIndex((s) => s.key === order.status);
+              const displayStatus = order.status === 'ordered' ? 'pending' : order.status;
+              const currentStepIdx = ORDER_STEPS.findIndex((s) => s.key === displayStatus);
+              const badgeLabel =
+                order.status === 'ordered' || order.status === 'pending'
+                  ? 'Placed'
+                  : order.status.replaceAll('_', ' ');
+              const isPlacedOnly = displayStatus === 'pending';
               return (
                 <div
                   key={order.id}
@@ -215,7 +254,7 @@ export default function ProfilePage({ location }) {
                         STATUS_BADGE[order.status] || 'bg-slate-100 text-slate-700'
                       }`}
                     >
-                      {order.status.replaceAll('_', ' ')}
+                      {badgeLabel}
                     </span>
                   </div>
 
@@ -223,24 +262,40 @@ export default function ProfilePage({ location }) {
                   <div className="mt-5 grid grid-cols-3 gap-2 sm:grid-cols-6">
                     {ORDER_STEPS.map((step, idx) => {
                       const done = idx <= currentStepIdx;
+                      const barColor = done
+                        ? isPlacedOnly
+                          ? 'bg-emerald-500'
+                          : 'bg-orange-500'
+                        : 'bg-slate-200';
+                      const textColor = done
+                        ? isPlacedOnly
+                          ? 'text-emerald-600'
+                          : 'text-orange-600'
+                        : 'text-slate-400';
                       return (
                         <div key={step.key} className="text-center">
-                          <div
-                            className={`mx-auto h-2 w-full rounded-full ${
-                              done ? 'bg-orange-500' : 'bg-slate-200'
-                            }`}
-                          />
-                          <p
-                            className={`mt-1.5 text-[11px] font-semibold ${
-                              done ? 'text-orange-600' : 'text-slate-400'
-                            }`}
-                          >
-                            {step.label}
+                          <div className={`mx-auto h-2 w-full rounded-full ${barColor}`} />
+                          <p className={`mt-1.5 text-[11px] font-semibold ${textColor}`}>
+                            {t(step.labelKey)}
                           </p>
                         </div>
                       );
                     })}
                   </div>
+
+                  {order.driver_status === 'at_restaurant' && (
+                    <div className="mt-4 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-semibold text-amber-800">
+                      <span className="inline-flex h-2 w-2 shrink-0 animate-pulse rounded-full bg-amber-500" />
+                      <span>{t('driver_waiting_msg')}</span>
+                    </div>
+                  )}
+
+                  {order.driver_status === 'leaving_restaurant' && (
+                    <div className="mt-4 flex items-center gap-2 rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-2.5 text-xs font-semibold text-sky-800">
+                      <span className="inline-flex h-2 w-2 shrink-0 animate-pulse rounded-full bg-sky-500" />
+                      <span>{t('order_picked_up_msg')}</span>
+                    </div>
+                  )}
 
                   <div className="mt-4 flex flex-wrap justify-between gap-2 border-t border-slate-100 pt-3 text-sm">
                     <p className="text-slate-600">

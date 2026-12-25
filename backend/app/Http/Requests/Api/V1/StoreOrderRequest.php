@@ -19,7 +19,10 @@ class StoreOrderRequest extends BaseApiFormRequest
             'new_address.latitude' => ['nullable', 'numeric', 'between:-90,90'],
             'new_address.longitude' => ['nullable', 'numeric', 'between:-180,180'],
             'new_address.save_address' => ['nullable', 'boolean'],
-            'payment_method' => ['required', 'in:cod'],
+            'payment_method' => ['required', 'in:cod,easypaisa,jazzcash,card'],
+            'payment_target' => ['nullable', 'in:restaurant,driver'],
+            'payment_target_driver_id' => ['nullable', 'integer', 'exists:users,id'],
+            'payment_reference' => ['nullable', 'string', 'max:120'],
             'customer_notes' => ['nullable', 'string', 'max:500'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.menu_item_id' => ['required', 'integer', 'exists:menu_items,id'],
@@ -34,7 +37,7 @@ class StoreOrderRequest extends BaseApiFormRequest
     public function messages(): array
     {
         return [
-            'payment_method.in' => 'Only Cash on Delivery (COD) is supported in v1.',
+            'payment_method.in' => 'Invalid payment method selected.',
         ];
     }
 }

@@ -13,6 +13,11 @@ class OrderResource extends JsonResource
             'id' => $this->id,
             'order_number' => $this->order_number,
             'status' => $this->status,
+            'driver_status' => $this->driver_status,
+            'driver_status_label' => $this->driver_status
+                ? (\App\Models\Order::DRIVER_STATUS_LABELS[$this->driver_status] ?? ucfirst(str_replace('_', ' ', $this->driver_status)))
+                : null,
+            'driver_status_updated_at' => $this->driver_status_updated_at?->toISOString(),
             'payment_method' => $this->payment_method,
             'payment_status' => $this->payment_status,
             'restaurant_id' => $this->restaurant_id,

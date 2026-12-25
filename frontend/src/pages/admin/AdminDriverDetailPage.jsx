@@ -10,12 +10,36 @@ export default function AdminDriverDetailPage() {
   const [driver, setDriver] = useState(null);
   const [loading, setLoading] = useState(true);
   const [previewImg, setPreviewImg] = useState(null);
+  const [payForm, setPayForm] = useState(null);
+  const [savingPay, setSavingPay] = useState(false);
+  const [payNotice, setPayNotice] = useState('');
 
   const load = async () => {
     setLoading(true);
     try {
       const res = await api.get(`/admin/drivers/${id}`);
-      setDriver(res.data?.data || null);
+      const d = res.data?.data || null;
+      setDriver(d);
+      if (d) {
+        const ps = d.payment_settings || {};
+        setPayForm({
+          allow_direct_payment: !!d.allow_direct_payment,
+          easypaisa_enabled: !!ps.easypaisa_enabled,
+          easypaisa_account_title: ps.easypaisa_account_title || '',
+          easypaisa_number: ps.easypaisa_number || '',
+          easypaisa_qr_url: ps.easypaisa_qr_url || '',
+          jazzcash_enabled: !!ps.jazzcash_enabled,
+          jazzcash_account_title: ps.jazzcash_account_title || '',
+          jazzcash_number: ps.jazzcash_number || '',
+          jazzcash_qr_url: ps.jazzcash_qr_url || '',
+          bank_enabled: !!ps.bank_enabled,
+          bank_name: ps.bank_name || '',
+          bank_account_title: ps.bank_account_title || '',
+          bank_iban: ps.bank_iban || '',
+          bank_qr_url: ps.bank_qr_url || '',
+          payment_instructions: ps.payment_instructions || '',
+        });
+      }
     } finally {
       setLoading(false);
     }
@@ -28,6 +52,37 @@ export default function AdminDriverDetailPage() {
   const toggleOnline = async () => {
     await api.patch(`/admin/drivers/${id}/toggle-online`);
     load();
+  };
+
+  const handleUploadQr = async (field, file) => {
+    if (!file) return;
+    const fd = new FormData();
+    fd.append('image', file);
+    const res = await api.post(`/admin/drivers/${id}/payment-qr`, fd, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    const url = res.data?.data?.url;
+    if (url) {
+      setPayForm((prev) => ({ ...prev, [field]: url }));
+    }
+  };
+
+  const handleSavePaymentSettings = async (e) => {
+    e.preventDefault();
+    if (!payForm) return;
+    setSavingPay(true);
+    try {
+      const { allow_direct_payment, ...payment_settings } = payForm;
+      await api.patch(`/admin/drivers/${id}/payment-settings`, {
+        allow_direct_payment: !!allow_direct_payment,
+        payment_settings,
+      });
+      setPayNotice('Driver direct payment settings saved.');
+      setTimeout(() => setPayNotice(''), 3500);
+      load();
+    } finally {
+      setSavingPay(false);
+    }
   };
 
   if (loading) {
@@ -173,6 +228,118 @@ export default function AdminDriverDetailPage() {
           ))}
         </div>
       </div>
+
+      {/* Direct Payment Settings (Admin Controlled) */}
+      {payForm && (
+        <form onSubmit={handleSavePaymentSettings} className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+            <div>
+              <h2 className="text-sm font-extrabold text-slate-900">Direct Payment Settings (Bank / Wallets / QR)</h2>
+              <p className="text-[11px] text-slate-500">
+                Disabled by default. When enabled, these details appear on the Place Order page while this rider is online.
+              </p>
+            </div>
+            <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-extrabold text-slate-800">
+              <input
+                type="checkbox"
+                checked={!!payForm.allow_direct_payment}
+                onChange={(e) => setPayForm({ ...payForm, allow_direct_payment: e.target.checked })}
+                className="accent-sky-600"
+              />
+              {payForm.allow_direct_payment ? 'Direct Pay Enabled' : 'Direct Pay Disabled'}
+            </label>
+          </div>
+
+          {payNotice && (
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 font-bold text-emerald-700">
+              {payNotice}
+            </div>
+          )}
+
+          <div className="grid gap-4 lg:grid-cols-3">
+            {/* Easypaisa */}
+            <div className="rounded-xl border border-slate-200 p-3 space-y-2">
+              <label className="flex items-center gap-2 font-extrabold text-emerald-700">
+                <input
+                  type="checkbox"
+                  checked={!!payForm.easypaisa_enabled}
+                  onChange={(e) => setPayForm({ ...payForm, easypaisa_enabled: e.target.checked })}
+                  className="accent-emerald-600"
+                />
+                Easypaisa
+              </label>
+              <input placeholder="Account Title" value={payForm.easypaisa_account_title} onChange={(e) => setPayForm({ ...payForm, easypaisa_account_title: e.target.value })} className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5" />
+              <input placeholder="Wallet Number" value={payForm.easypaisa_number} onChange={(e) => setPayForm({ ...payForm, easypaisa_number: e.target.value })} className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5" />
+              <label className="block text-[10px] font-bold text-slate-500">
+                Upload QR Code
+                <input type="file" accept="image/*" onChange={(e) => handleUploadQr('easypaisa_qr_url', e.target.files?.[0])} className="mt-1 block w-full text-[10px]" />
+              </label>
+              {payForm.easypaisa_qr_url && (
+                <img src={payForm.easypaisa_qr_url} alt="Easypaisa QR" onClick={() => setPreviewImg({ label: 'Easypaisa QR', url: payForm.easypaisa_qr_url })} className="h-20 w-20 cursor-pointer rounded-lg border border-slate-200 object-contain" />
+              )}
+            </div>
+
+            {/* JazzCash */}
+            <div className="rounded-xl border border-slate-200 p-3 space-y-2">
+              <label className="flex items-center gap-2 font-extrabold text-rose-700">
+                <input
+                  type="checkbox"
+                  checked={!!payForm.jazzcash_enabled}
+                  onChange={(e) => setPayForm({ ...payForm, jazzcash_enabled: e.target.checked })}
+                  className="accent-rose-600"
+                />
+                JazzCash
+              </label>
+              <input placeholder="Account Title" value={payForm.jazzcash_account_title} onChange={(e) => setPayForm({ ...payForm, jazzcash_account_title: e.target.value })} className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5" />
+              <input placeholder="Wallet Number" value={payForm.jazzcash_number} onChange={(e) => setPayForm({ ...payForm, jazzcash_number: e.target.value })} className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5" />
+              <label className="block text-[10px] font-bold text-slate-500">
+                Upload QR Code
+                <input type="file" accept="image/*" onChange={(e) => handleUploadQr('jazzcash_qr_url', e.target.files?.[0])} className="mt-1 block w-full text-[10px]" />
+              </label>
+              {payForm.jazzcash_qr_url && (
+                <img src={payForm.jazzcash_qr_url} alt="JazzCash QR" onClick={() => setPreviewImg({ label: 'JazzCash QR', url: payForm.jazzcash_qr_url })} className="h-20 w-20 cursor-pointer rounded-lg border border-slate-200 object-contain" />
+              )}
+            </div>
+
+            {/* Bank Account */}
+            <div className="rounded-xl border border-slate-200 p-3 space-y-2">
+              <label className="flex items-center gap-2 font-extrabold text-sky-700">
+                <input
+                  type="checkbox"
+                  checked={!!payForm.bank_enabled}
+                  onChange={(e) => setPayForm({ ...payForm, bank_enabled: e.target.checked })}
+                  className="accent-sky-600"
+                />
+                Bank Account
+              </label>
+              <input placeholder="Bank Name" value={payForm.bank_name} onChange={(e) => setPayForm({ ...payForm, bank_name: e.target.value })} className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5" />
+              <input placeholder="Account Title" value={payForm.bank_account_title} onChange={(e) => setPayForm({ ...payForm, bank_account_title: e.target.value })} className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5" />
+              <input placeholder="IBAN / Account Number" value={payForm.bank_iban} onChange={(e) => setPayForm({ ...payForm, bank_iban: e.target.value })} className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5" />
+              <label className="block text-[10px] font-bold text-slate-500">
+                Upload QR Code
+                <input type="file" accept="image/*" onChange={(e) => handleUploadQr('bank_qr_url', e.target.files?.[0])} className="mt-1 block w-full text-[10px]" />
+              </label>
+              {payForm.bank_qr_url && (
+                <img src={payForm.bank_qr_url} alt="Bank QR" onClick={() => setPreviewImg({ label: 'Bank QR', url: payForm.bank_qr_url })} className="h-20 w-20 cursor-pointer rounded-lg border border-slate-200 object-contain" />
+              )}
+            </div>
+          </div>
+
+          <textarea
+            rows={2}
+            placeholder="Payment instructions (optional, e.g. Send screenshot upon transfer)"
+            value={payForm.payment_instructions}
+            onChange={(e) => setPayForm({ ...payForm, payment_instructions: e.target.value })}
+            className="w-full rounded-xl border border-slate-200 px-3 py-2"
+          />
+
+          <div className="flex justify-end">
+            <button type="submit" disabled={savingPay} className="rounded-xl bg-sky-600 px-5 py-2 font-bold text-white hover:bg-sky-700">
+              {savingPay ? 'Saving...' : 'Save Direct Payment Settings'}
+            </button>
+          </div>
+        </form>
+      )}
 
       {/* Recent Orders */}
       <div className="rounded-2xl border border-slate-200 bg-white p-5">

@@ -20,7 +20,12 @@ class AdminRestaurantController extends BaseAdminController
             return $denied;
         }
 
-        $restaurants = Restaurant::with(['city:id,name', 'owner:id,name,email,phone', 'primaryBranch'])
+        $restaurants = Restaurant::with([
+            'city:id,name',
+            'owner:id,name,email,phone',
+            'primaryBranch',
+            'package:id,name,slug,price,duration_days',
+        ])
             ->withCount(['orders', 'menuItems'])
             ->latest()
             ->get()
@@ -39,11 +44,21 @@ class AdminRestaurantController extends BaseAdminController
                 'delivery_mode' => $r->delivery_mode ?? 'bitebox_delivery',
                 'commission_rate' => (float) $r->commission_rate,
                 'is_zero_commission' => (bool) $r->is_zero_commission,
+                'package_id' => $r->package_id,
+                'package' => $r->package ? [
+                    'id' => $r->package->id,
+                    'name' => $r->package->name,
+                    'slug' => $r->package->slug,
+                    'price' => (float) $r->package->price,
+                    'duration_days' => (int) $r->package->duration_days,
+                ] : null,
                 'subscription_plan' => $r->subscription_plan ?? 'free',
                 'subscription_status' => $r->subscription_status ?? 'active',
                 'subscription_ends_at' => $r->subscription_ends_at,
                 'is_open' => (bool) $r->is_open,
                 'is_active' => (bool) $r->is_active,
+                'allow_direct_payment' => (bool) $r->allow_direct_payment,
+                'payment_settings' => $r->payment_settings ?? [],
                 'orders_count' => (int) $r->orders_count,
                 'menu_items_count' => (int) $r->menu_items_count,
                 'rating' => (float) $r->rating,
@@ -148,11 +163,30 @@ class AdminRestaurantController extends BaseAdminController
         $data = $request->validate([
             'is_active' => 'sometimes|boolean',
             'is_open' => 'sometimes|boolean',
-            'subscription_plan' => 'sometimes|in:free,starter,pro',
+            'package_id' => 'sometimes|nullable|integer|exists:packages,id',
+            'subscription_plan' => 'sometimes|string|max:140',
             'subscription_status' => 'sometimes|in:active,paused,expired',
             'commission_rate' => 'sometimes|numeric|min:0|max:50',
             'delivery_mode' => 'sometimes|in:bitebox_delivery,own_delivery,both',
+            'allow_direct_payment' => 'sometimes|boolean',
+            'payment_settings' => 'sometimes|array',
         ]);
+
+        if (isset($data['payment_settings'])) {
+            $data['payment_settings'] = array_merge($restaurant->payment_settings ?? [], $data['payment_settings']);
+        }
+
+        if (! empty($data['package_id'])) {
+            $pkg = \App\Models\Package::where('id', $data['package_id'])
+                ->where('target_type', 'restaurant')
+                ->first();
+            if ($pkg) {
+                $data['subscription_plan'] = $pkg->slug;
+                $data['subscription_status'] = 'active';
+                $data['subscription_ends_at'] = $pkg->duration_days > 0 ? today()->addDays($pkg->duration_days) : null;
+                $data['commission_rate'] = (float) $pkg->commission_rate;
+            }
+        }
 
         if (isset($data['commission_rate'])) {
             $data['is_zero_commission'] = (float) $data['commission_rate'] === 0.0;
@@ -160,6 +194,6 @@ class AdminRestaurantController extends BaseAdminController
 
         $restaurant->update($data);
 
-        return $this->successResponse($restaurant->fresh(), 'Restaurant updated successfully.');
+        return $this->successResponse($restaurant->fresh()->load('package:id,name,slug,price,duration_days'), 'Restaurant updated successfully.');
     }
 }

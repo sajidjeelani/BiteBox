@@ -6,9 +6,12 @@ use App\Http\Controllers\Api\V1\Admin\AdminDashboardController;
 use App\Http\Controllers\Api\V1\Admin\AdminDriverController;
 use App\Http\Controllers\Api\V1\Admin\AdminLiveOrderController;
 use App\Http\Controllers\Api\V1\Admin\AdminManagementController;
+use App\Http\Controllers\Api\V1\Admin\AdminCashCollectionController;
+use App\Http\Controllers\Api\V1\Admin\AdminPackageController;
 use App\Http\Controllers\Api\V1\Admin\AdminRestaurantController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CityController;
+use App\Http\Controllers\Api\V1\Driver\DriverPanelController;
 use App\Http\Controllers\Api\V1\OrderController;
 use App\Http\Controllers\Api\V1\PaymentController;
 use App\Http\Controllers\Api\V1\RestaurantController;
@@ -47,7 +50,7 @@ Route::prefix('v1')->group(function () {
     ]));
 
     // Public rider / deliveryman join application (requires NIC, Licence, live camera photo)
-    Route::post('/driver-requests', [AdminDriverController::class, 'submitJoinRequest']);
+    Route::post('/driver-requests', [AdminDriverController::class, 'submitJoinRequest'])->middleware('throttle:5,1');
 
     // Shared canonical order statuses (used by Customer, Vendor, Rider, and Super Admin portals)
     Route::get('/order-statuses', fn () => response()->json([
@@ -68,12 +71,14 @@ Route::prefix('v1')->group(function () {
 
     // Public Restaurant Discovery & Menu endpoints
     Route::get('/categories', [RestaurantController::class, 'categories']);
+    Route::get('/search', [RestaurantController::class, 'search']);
     Route::get('/restaurants', [RestaurantController::class, 'index']);
+    Route::get('/restaurants/{identifier}/direct-payment-options', [RestaurantController::class, 'directPaymentOptions']);
     Route::get('/restaurants/{identifier}', [RestaurantController::class, 'show']);
 
     // Public Authentication endpoints (Customers only; restaurants registered via Super Admin only)
-    Route::post('/auth/register', [AuthController::class, 'register']);
-    Route::post('/auth/login', [AuthController::class, 'login']);
+    Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:10,1');
+    Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
 
     // Protected endpoints (Laravel Sanctum)
     Route::middleware('auth:sanctum')->group(function () {
@@ -146,6 +151,17 @@ Route::prefix('v1')->group(function () {
             Route::post('/restaurants', [AdminRestaurantController::class, 'store']);
             Route::patch('/restaurants/{restaurant}', [AdminRestaurantController::class, 'update']);
 
+            // Dynamic Packages (Admin Only — Restaurants & Deliveryman)
+            Route::get('/packages', [AdminPackageController::class, 'index']);
+            Route::post('/packages', [AdminPackageController::class, 'store']);
+            Route::put('/packages/{package}', [AdminPackageController::class, 'update']);
+            Route::delete('/packages/{package}', [AdminPackageController::class, 'destroy']);
+            Route::post('/packages/{package}/assign-restaurant/{restaurant}', [AdminPackageController::class, 'assignToRestaurant']);
+            Route::post('/packages/{package}/assign-driver/{user}', [AdminPackageController::class, 'assignToDriver']);
+
+            Route::get('/cash-collections', [AdminCashCollectionController::class, 'index']);
+            Route::post('/cash-collections', [AdminCashCollectionController::class, 'store']);
+
             // Advertisements Approval Workflow
             Route::get('/ads', [AdminAdController::class, 'index']);
             Route::patch('/ads/{ad}/review', [AdminAdController::class, 'review']);
@@ -164,14 +180,34 @@ Route::prefix('v1')->group(function () {
             // Deliveryman (Join Requests, Add New, List, Detail, Reviews)
             Route::get('/driver-requests', [AdminDriverController::class, 'listRequests']);
             Route::patch('/driver-requests/{joinRequest}/review', [AdminDriverController::class, 'reviewRequest']);
+            Route::get('/driver-change-requests', [AdminDriverController::class, 'listChangeRequests']);
+            Route::patch('/driver-change-requests/{changeRequest}/review', [AdminDriverController::class, 'reviewChangeRequest']);
             Route::get('/drivers', [AdminDriverController::class, 'index']);
             Route::get('/drivers/{user}', [AdminDriverController::class, 'show']);
             Route::post('/drivers', [AdminDriverController::class, 'store']);
             Route::patch('/drivers/{user}/toggle-online', [AdminDriverController::class, 'toggleOnline']);
+            Route::patch('/drivers/{user}/payment-settings', [AdminDriverController::class, 'updatePaymentSettings']);
+            Route::post('/drivers/{user}/payment-qr', [AdminDriverController::class, 'uploadPaymentQr']);
             Route::get('/driver-reviews', [AdminDriverController::class, 'reviews']);
 
             // Customers
             Route::get('/customers', [AdminManagementController::class, 'listCustomers']);
+        });
+
+        // Driver / Rider Panel endpoints (strictly role: rider, own assigned orders only)
+        Route::prefix('driver')->group(function () {
+            Route::get('/dashboard', [DriverPanelController::class, 'dashboard']);
+            Route::patch('/toggle-online', [DriverPanelController::class, 'toggleOnline']);
+            Route::get('/orders', [DriverPanelController::class, 'orders']);
+            Route::get('/orders/{order}', [DriverPanelController::class, 'showOrder']);
+            Route::patch('/orders/{order}/status', [DriverPanelController::class, 'updateOrderStatus']);
+            Route::get('/profile', [DriverPanelController::class, 'profile']);
+            Route::put('/profile', [DriverPanelController::class, 'updateProfile']);
+            Route::get('/payments', [DriverPanelController::class, 'payments']);
+            Route::put('/payments', [DriverPanelController::class, 'updatePayments']);
+            Route::post('/payments/qr', [DriverPanelController::class, 'uploadPaymentQr']);
+            Route::post('/change-requests', [DriverPanelController::class, 'submitChangeRequest']);
+            Route::get('/reviews', [DriverPanelController::class, 'reviews']);
         });
     });
 });

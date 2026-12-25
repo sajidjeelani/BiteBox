@@ -4,19 +4,26 @@ import api from '../services/api';
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
+  const [token, setToken] = useState(() => localStorage.getItem('bitebox_token') || null);
   const [user, setUser] = useState(() => {
     try {
+      if (!localStorage.getItem('bitebox_token')) {
+        localStorage.removeItem('bitebox_user');
+        return null;
+      }
       const saved = localStorage.getItem('bitebox_user');
       return saved ? JSON.parse(saved) : null;
     } catch {
       return null;
     }
   });
-  const [token, setToken] = useState(() => localStorage.getItem('bitebox_token') || null);
   const [loading, setLoading] = useState(Boolean(localStorage.getItem('bitebox_token')));
 
   const refreshProfile = useCallback(async () => {
     if (!localStorage.getItem('bitebox_token')) {
+      setUser(null);
+      setToken(null);
+      localStorage.removeItem('bitebox_user');
       setLoading(false);
       return;
     }
@@ -44,6 +51,8 @@ export function AuthProvider({ children }) {
     const handleUnauthorized = () => {
       setUser(null);
       setToken(null);
+      localStorage.removeItem('bitebox_token');
+      localStorage.removeItem('bitebox_user');
     };
     window.addEventListener('bitebox:unauthorized', handleUnauthorized);
     return () => window.removeEventListener('bitebox:unauthorized', handleUnauthorized);
