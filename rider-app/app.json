@@ -1,0 +1,74 @@
+{
+  "expo": {
+    "name": "BiteBox Rider",
+    "slug": "bitebox-rider",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "backgroundColor": "#0f172a",
+      "resizeMode": "contain"
+    },
+    "android": {
+      "package": "pk.bitebox.rider",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#f97316"
+      },
+      "permissions": [
+        "android.permission.INTERNET",
+        "android.permission.CALL_PHONE",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.CAMERA",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.VIBRATE",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION"
+      ]
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "pk.bitebox.rider"
+    },
+    "plugins": [
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 23,
+            "compileSdkVersion": 34,
+            "targetSdkVersion": 34
+          }
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow BiteBox Rider to select QR code images.",
+          "cameraPermission": "Allow BiteBox Rider to take verification photos."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow BiteBox Rider to share live delivery ETA with customers."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#f97316",
+          "defaultChannel": "orders"
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "52a9965d-67d0-45de-8528-b2e70d2d5cac"
+      }
+    },
+    "owner": "sajidjeelani"
+  }
+}

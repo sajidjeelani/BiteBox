@@ -196,6 +196,11 @@ class Order extends Model
         return $this->hasOne(Payment::class);
     }
 
+    public function feedback(): HasOne
+    {
+        return $this->hasOne(OrderFeedback::class);
+    }
+
     public function scopeActive($query)
     {
         return $query->whereNotIn('status', ['delivered', 'cancelled']);

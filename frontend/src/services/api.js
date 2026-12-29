@@ -7,6 +7,7 @@ const api = axios.create({
   headers: {
     Accept: 'application/json',
     'Content-Type': 'application/json',
+    'X-Client-Platform': 'web',
   },
 });
 
@@ -28,6 +29,18 @@ api.interceptors.response.use(
         localStorage.removeItem('bitebox_user');
         window.dispatchEvent(new Event('bitebox:unauthorized'));
       }
+    } else if (
+      error.response?.status === 403 &&
+      error.response?.data?.data?.web_portal_locked
+    ) {
+      window.dispatchEvent(
+        new CustomEvent('bitebox:portal-locked', {
+          detail: {
+            package: error.response.data.data.package || 'Basic',
+            message: error.response.data.message || '',
+          },
+        })
+      );
     }
     return Promise.reject(error);
   }

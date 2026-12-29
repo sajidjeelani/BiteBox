@@ -1,0 +1,58 @@
+{
+  "expo": {
+    "name": "BiteBox Restaurant",
+    "slug": "bitebox-restaurant",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "backgroundColor": "#0f172a",
+      "resizeMode": "contain"
+    },
+    "android": {
+      "package": "pk.bitebox.restaurant",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#f97316"
+      },
+      "permissions": [
+        "android.permission.INTERNET",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.CAMERA",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.VIBRATE",
+        "android.permission.RECEIVE_BOOT_COMPLETED"
+      ]
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "pk.bitebox.restaurant"
+    },
+    "plugins": [
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 23,
+            "compileSdkVersion": 34,
+            "targetSdkVersion": 34
+          }
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow BiteBox Restaurant to select QR code and menu images.",
+          "cameraPermission": "Allow BiteBox Restaurant to take menu and QR code photos."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#f97316",
+          "defaultChannel": "orders"
+        }
+      ]
+    ]
+  }
+}

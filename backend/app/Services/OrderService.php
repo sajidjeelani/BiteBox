@@ -19,7 +19,7 @@ class OrderService
     public function placeCodOrder(User $customer, array $data): Order
     {
         return DB::transaction(function () use ($customer, $data) {
-            $restaurant = Restaurant::with(['city', 'primaryBranch'])
+            $restaurant = Restaurant::with(['city', 'primaryBranch', 'package'])
                 ->where('id', $data['restaurant_id'])
                 ->where('is_active', true)
                 ->firstOrFail();
@@ -28,6 +28,21 @@ class OrderService
                 throw ValidationException::withMessages([
                     'restaurant_id' => ['This restaurant is currently closed and not accepting orders.'],
                 ]);
+            }
+
+            if ($restaurant->package && $restaurant->package->max_orders !== null) {
+                $monthlyOrders = Order::where('restaurant_id', $restaurant->id)
+                    ->whereYear('created_at', now()->year)
+                    ->whereMonth('created_at', now()->month)
+                    ->where('status', '!=', 'cancelled')
+                    ->count();
+                if ($monthlyOrders >= (int) $restaurant->package->max_orders) {
+                    throw ValidationException::withMessages([
+                        'restaurant_id' => [
+                            "{$restaurant->name} has reached its monthly order limit ({$restaurant->package->max_orders} orders on the {$restaurant->package->name} plan).",
+                        ],
+                    ]);
+                }
             }
 
             $addressSnapshot = $this->resolveAddress($customer, $restaurant->city_id, $data);
@@ -171,14 +186,35 @@ class OrderService
                 ],
             ]);
 
-            return $order->load(['restaurant', 'city', 'items', 'statusLogs', 'payment']);
+            $createdOrder = $order->load([
+                'restaurant.primaryBranch',
+                'branch',
+                'rider:id,name,current_latitude,current_longitude,location_updated_at',
+                'city',
+                'items',
+                'statusLogs',
+                'payment',
+            ]);
+
+            \App\Services\OrderEmailService::notifyOrderEvent($createdOrder, 'new_order');
+
+            return $createdOrder;
         });
     }
 
     public function getCustomerOrders(User $customer, ?string $scope = null): Collection
     {
         $query = Order::query()
-            ->with(['restaurant', 'city', 'items', 'statusLogs', 'payment'])
+            ->with([
+                'restaurant.primaryBranch',
+                'branch',
+                'rider:id,name,current_latitude,current_longitude,location_updated_at',
+                'city',
+                'items',
+                'statusLogs',
+                'payment',
+                'feedback',
+            ])
             ->where('customer_id', $customer->id)
             ->orderByDesc('placed_at');
 
@@ -194,7 +230,16 @@ class OrderService
     public function getCustomerOrderDetail(User $customer, string $identifier): Order
     {
         $query = Order::query()
-            ->with(['restaurant', 'branch', 'city', 'items', 'statusLogs', 'payment'])
+            ->with([
+                'restaurant.primaryBranch',
+                'branch',
+                'rider:id,name,current_latitude,current_longitude,location_updated_at',
+                'city',
+                'items',
+                'statusLogs',
+                'payment',
+                'feedback',
+            ])
             ->where('customer_id', $customer->id);
 
         if (is_numeric($identifier)) {

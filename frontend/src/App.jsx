@@ -42,6 +42,7 @@ import AdminDriverChangeRequestsPage from './pages/admin/AdminDriverChangeReques
 import AdminAddDriverPage from './pages/admin/AdminAddDriverPage';
 import AdminDriverDetailPage from './pages/admin/AdminDriverDetailPage';
 import AdminDriverReviewsPage from './pages/admin/AdminDriverReviewsPage';
+import AdminReportsPage from './pages/admin/AdminReportsPage';
 import DriverLayout from './pages/driver/DriverLayout';
 import DriverDashboardPage from './pages/driver/DriverDashboardPage';
 import DriverOrdersPage from './pages/driver/DriverOrdersPage';
@@ -49,7 +50,14 @@ import DriverOrderDetailPage from './pages/driver/DriverOrderDetailPage';
 import DriverReviewsPage from './pages/driver/DriverReviewsPage';
 import DriverProfilePage from './pages/driver/DriverProfilePage';
 import DriverPaymentsPage from './pages/driver/DriverPaymentsPage';
+import DriverReportsPage from './pages/driver/DriverReportsPage';
+import VendorReportsPage from './pages/vendor/VendorReportsPage';
 import BecomeRiderPage from './pages/BecomeRiderPage';
+import PackagesPage from './pages/PackagesPage';
+import AdminSubscriptionRequestsPage from './pages/admin/AdminSubscriptionRequestsPage';
+import WebPortalLockedPage from './pages/WebPortalLockedPage';
+import AdminCitiesPage from './pages/admin/AdminCitiesPage';
+import CityUnavailablePage from './pages/CityUnavailablePage';
 
 function CustomerLayout({ location, globalSearch, setGlobalSearch, children }) {
   const { settings } = useSettings();
@@ -100,7 +108,19 @@ function CustomerLayout({ location, globalSearch, setGlobalSearch, children }) {
       />
       <CartDrawer />
       <CartConfirmModal />
-      <main className="flex-1">{children}</main>
+      <main className="flex-1">
+        {location?.serviceUnavailable ? (
+          <CityUnavailablePage
+            cities={location.cities}
+            message={location.serviceUnavailable.message}
+            onSelectCity={location.selectCityById}
+            onRetryLocation={location.detectLocation}
+            detecting={location.detecting}
+          />
+        ) : (
+          children
+        )}
+      </main>
       <Footer location={location} />
       {settings.cookies_enabled && !cookiesDismissed && (
         <div className="fixed bottom-4 left-4 right-4 z-50 mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-700 shadow-lg">
@@ -126,6 +146,35 @@ function CustomerLayout({ location, globalSearch, setGlobalSearch, children }) {
 function AppShell() {
   const location = useLocation();
   const [globalSearch, setGlobalSearch] = useState('');
+  const [portalLock, setPortalLock] = useState(null);
+
+  useEffect(() => {
+    const onLocked = (e) => {
+      setPortalLock({
+        packageName: e.detail?.package || 'Basic',
+        message: e.detail?.message || '',
+      });
+    };
+    const onUnauthorized = () => setPortalLock(null);
+    window.addEventListener('bitebox:portal-locked', onLocked);
+    window.addEventListener('bitebox:unauthorized', onUnauthorized);
+    return () => {
+      window.removeEventListener('bitebox:portal-locked', onLocked);
+      window.removeEventListener('bitebox:unauthorized', onUnauthorized);
+    };
+  }, []);
+
+  if (portalLock) {
+    return (
+      <CustomerLayout location={location} globalSearch={globalSearch} setGlobalSearch={setGlobalSearch}>
+        <WebPortalLockedPage
+          packageName={portalLock.packageName}
+          message={portalLock.message}
+          onClear={() => setPortalLock(null)}
+        />
+      </CustomerLayout>
+    );
+  }
 
   return (
     <Routes>
@@ -136,6 +185,7 @@ function AppShell() {
         <Route path="orders/:id" element={<AdminOrderDetailPage />} />
         <Route path="restaurants" element={<AdminRestaurantsPage />} />
         <Route path="packages" element={<AdminPackagesPage />} />
+        <Route path="subscription-requests" element={<AdminSubscriptionRequestsPage />} />
         <Route path="ads" element={<AdminAdsPage />} />
         <Route path="drivers" element={<AdminDriversPage />} />
         <Route path="drivers/requests" element={<AdminDriverRequestsPage />} />
@@ -146,6 +196,8 @@ function AppShell() {
         <Route path="cash-collections" element={<AdminCashCollectionPage />} />
         <Route path="admins" element={<AdminAdminsPage />} />
         <Route path="customers" element={<AdminCustomersPage />} />
+        <Route path="reports" element={<AdminReportsPage />} />
+        <Route path="cities" element={<AdminCitiesPage />} />
         <Route path="settings" element={<AdminSettingsPage />} />
       </Route>
 
@@ -158,6 +210,7 @@ function AppShell() {
         <Route path="menu" element={<VendorMenuPage />} />
         <Route path="ads" element={<VendorAdsPage />} />
         <Route path="payments" element={<VendorPaymentsPage />} />
+        <Route path="reports" element={<VendorReportsPage />} />
         <Route path="settings" element={<VendorSettingsPage />} />
       </Route>
 
@@ -168,6 +221,7 @@ function AppShell() {
         <Route path="orders/:id" element={<DriverOrderDetailPage />} />
         <Route path="reviews" element={<DriverReviewsPage />} />
         <Route path="payments" element={<DriverPaymentsPage />} />
+        <Route path="reports" element={<DriverReportsPage />} />
         <Route path="profile" element={<DriverProfilePage />} />
       </Route>
 
@@ -221,6 +275,22 @@ function AppShell() {
         element={
           <CustomerLayout location={location} globalSearch={globalSearch} setGlobalSearch={setGlobalSearch}>
             <BecomeRiderPage />
+          </CustomerLayout>
+        }
+      />
+      <Route
+        path="/packages"
+        element={
+          <CustomerLayout location={location} globalSearch={globalSearch} setGlobalSearch={setGlobalSearch}>
+            <PackagesPage />
+          </CustomerLayout>
+        }
+      />
+      <Route
+        path="/portal-locked"
+        element={
+          <CustomerLayout location={location} globalSearch={globalSearch} setGlobalSearch={setGlobalSearch}>
+            <WebPortalLockedPage />
           </CustomerLayout>
         }
       />

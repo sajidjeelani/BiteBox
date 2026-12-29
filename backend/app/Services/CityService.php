@@ -19,15 +19,29 @@ class CityService
     }
 
     /**
-     * Match browser coordinates to the nearest active city.
-     * Falls back to Sukkur (or the first active city) when outside range.
+     * Match browser coordinates to the nearest active city within service range.
+     * Returns null when outside all active city coverage zones.
      */
     public function resolveCityByCoordinates(float $latitude, float $longitude): ?City
+    {
+        $match = $this->inspectCoordinates($latitude, $longitude);
+        return $match['city'];
+    }
+
+    /**
+     * Inspect coordinates against all active cities and report whether service is available.
+     */
+    public function inspectCoordinates(float $latitude, float $longitude): array
     {
         $activeCities = City::active()->get();
 
         if ($activeCities->isEmpty()) {
-            return null;
+            return [
+                'available' => false,
+                'city' => null,
+                'nearest_city' => null,
+                'distance_km' => null,
+            ];
         }
 
         $nearestCity = null;
@@ -47,11 +61,15 @@ class CityService
             }
         }
 
-        if ($nearestCity && $nearestDistance <= 50.0) {
-            return $nearestCity;
-        }
+        $allowedRadius = max(35.0, (float) ($nearestCity?->max_delivery_radius_km ?? 15.0) * 2.5);
+        $isAvailable = $nearestCity && $nearestDistance <= $allowedRadius;
 
-        return $activeCities->firstWhere('slug', 'sukkur') ?? $activeCities->first();
+        return [
+            'available' => (bool) $isAvailable,
+            'city' => $isAvailable ? $nearestCity : null,
+            'nearest_city' => $nearestCity,
+            'distance_km' => is_finite($nearestDistance) ? round($nearestDistance, 1) : null,
+        ];
     }
 
     public function getDefaultCity(): ?City

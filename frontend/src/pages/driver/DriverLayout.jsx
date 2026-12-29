@@ -14,6 +14,7 @@ import {
   Bell,
   BellRing,
   ShieldAlert,
+  Flag,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useSettings } from '../../context/SettingsContext';
@@ -35,6 +36,7 @@ const NAV_ITEMS = [
   { to: '/driver/orders?scope=history', labelKey: 'order_history', icon: History, matchKey: 'history' },
   { to: '/driver/reviews', labelKey: 'my_reviews', icon: Star },
   { to: '/driver/payments', labelKey: 'payments_qr', icon: CreditCard },
+  { to: '/driver/reports', labelKey: 'reports_complaints', icon: Flag },
   { to: '/driver/profile', labelKey: 'profile_package', icon: UserCheck },
 ];
 

@@ -13,6 +13,7 @@ import {
 import api from '../../services/api';
 import { useSettings } from '../../context/SettingsContext';
 import { useAuth } from '../../context/AuthContext';
+import EmailPreferencesCard from '../../components/EmailPreferencesCard';
 
 const FIELD_OPTIONS = [
   { value: 'phone', label: 'Phone Number' },
@@ -419,6 +420,8 @@ export default function DriverProfilePage() {
           </div>
         )}
       </div>
+
+      <EmailPreferencesCard />
     </div>
   );
 }

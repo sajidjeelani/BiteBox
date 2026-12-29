@@ -46,6 +46,8 @@ class Restaurant extends Model
         'payment_settings',
         'allow_direct_payment',
         'is_active',
+        'blocked_reason',
+        'blocked_at',
     ];
 
     protected function casts(): array
@@ -66,6 +68,7 @@ class Restaurant extends Model
             'payment_settings' => 'array',
             'allow_direct_payment' => 'boolean',
             'is_active' => 'boolean',
+            'blocked_at' => 'datetime',
         ];
     }
 

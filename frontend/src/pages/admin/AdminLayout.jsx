@@ -19,6 +19,8 @@ import {
   BellRing,
   Package,
   Banknote,
+  Flag,
+  MapPin,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useSettings } from '../../context/SettingsContext';
@@ -60,6 +62,7 @@ const SIDEBAR_GROUPS = [
     items: [
       { to: '/admin/restaurants', labelKey: 'restaurants_plans', icon: Store },
       { to: '/admin/packages', labelKey: 'packages', icon: Package },
+      { to: '/admin/subscription-requests', labelKey: 'subscription_requests', icon: ClipboardList },
     ],
   },
   {
@@ -72,6 +75,7 @@ const SIDEBAR_GROUPS = [
     titleKey: 'nav_users_fleet',
     items: [
       { to: '/admin/customers', labelKey: 'customers', icon: Users },
+      { to: '/admin/reports', labelKey: 'reports_complaints', icon: Flag },
     ],
   },
   {
@@ -94,6 +98,7 @@ const SIDEBAR_GROUPS = [
   {
     titleKey: 'nav_business_settings',
     items: [
+      { to: '/admin/cities', labelKey: 'cities_mgmt', icon: MapPin },
       { to: '/admin/settings', labelKey: 'business_setup', icon: Settings },
     ],
   },

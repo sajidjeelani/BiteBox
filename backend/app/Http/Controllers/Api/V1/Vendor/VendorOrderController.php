@@ -118,6 +118,8 @@ class VendorOrderController extends BaseVendorController
 
         $order->load(['items', 'customer:id,name,email,phone', 'statusLogs']);
 
+        \App\Services\OrderEmailService::notifyOrderEvent($order, $data['status']);
+
         return $this->successResponse($this->formatOrder($order), 'Order status updated.');
     }
 

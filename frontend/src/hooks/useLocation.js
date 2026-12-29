@@ -70,6 +70,7 @@ export function useLocation() {
     return localStorage.getItem(AREA_STORAGE_KEY) || SUKKUR_AREAS[0].name;
   });
   const [detecting, setDetecting] = useState(false);
+  const [serviceUnavailable, setServiceUnavailable] = useState(null);
   const [coords, setCoords] = useState(() => {
     try {
       const saved = localStorage.getItem(CUSTOM_LOC_STORAGE_KEY);
@@ -86,6 +87,7 @@ export function useLocation() {
 
   const persistCity = (city) => {
     setSelectedCity(city);
+    setServiceUnavailable(null);
     if (city) {
       localStorage.setItem(CITY_STORAGE_KEY, JSON.stringify(city));
     }
@@ -102,9 +104,21 @@ export function useLocation() {
       const res = await api.get('/cities', { params: { active_only: true } });
       const list = res.data?.data || [];
       setCities(list);
-      if (!selectedCity && list.length > 0) {
+
+      if (list.length === 0) {
+        setServiceUnavailable({
+          message: 'Our services is not available in your city yet.',
+        });
+        return [];
+      }
+
+      const stillValid = selectedCity && list.find((c) => c.id === selectedCity.id);
+      if (!stillValid) {
         const defaultCity = list.find((c) => c.slug === 'sukkur') || list[0];
         persistCity(defaultCity);
+        if (defaultCity && defaultCity.slug !== 'sukkur') {
+          selectArea(defaultCity.name);
+        }
       }
       return list;
     } catch {
@@ -114,7 +128,7 @@ export function useLocation() {
 
   const detectLocation = useCallback(() => {
     if (!navigator.geolocation) {
-      setLocationNotice('Location detection is not supported in this browser. Showing Sukkur.');
+      setLocationNotice('Location detection is not supported in this browser.');
       return;
     }
     setDetecting(true);
@@ -126,55 +140,70 @@ export function useLocation() {
         const roundedLng = Number(longitude.toFixed(5));
         setCoords({ latitude: roundedLat, longitude: roundedLng });
 
-        const { area, distanceKm } = findNearestArea(latitude, longitude);
-        const areaShort = area.name.split(',')[0];
-        const label =
-          distanceKm <= 15 ? `Near ${areaShort}` : 'Current Location';
-
-        const detected = {
-          name: label,
-          area: area.name,
-          subtitle:
-            distanceKm <= 15
-              ? `${area.name} • Detected`
-              : 'Current delivery location • Sukkur',
-          latitude: roundedLat,
-          longitude: roundedLng,
-          distanceKm: Number(distanceKm.toFixed(1)),
-          detectedAt: new Date().toISOString(),
-        };
-
-        setDetectedLocation(detected);
-        localStorage.setItem(CUSTOM_LOC_STORAGE_KEY, JSON.stringify(detected));
-        setSelectedArea(label);
-        localStorage.setItem(AREA_STORAGE_KEY, label);
-
         try {
           const res = await api.get('/cities/detect', {
             params: { latitude: roundedLat, longitude: roundedLng },
           });
+
           if (res.data?.success && res.data.data) {
-            persistCity(res.data.data);
+            const matchedCity = res.data.data;
+            persistCity(matchedCity);
+
+            if (matchedCity.slug === 'sukkur') {
+              const { area, distanceKm } = findNearestArea(latitude, longitude);
+              const areaShort = area.name.split(',')[0];
+              const label = distanceKm <= 15 ? `Near ${areaShort}` : matchedCity.name;
+              const detected = {
+                name: label,
+                area: area.name,
+                subtitle: `${area.name} • Detected`,
+                latitude: roundedLat,
+                longitude: roundedLng,
+                distanceKm: Number(distanceKm.toFixed(1)),
+                detectedAt: new Date().toISOString(),
+              };
+              setDetectedLocation(detected);
+              localStorage.setItem(CUSTOM_LOC_STORAGE_KEY, JSON.stringify(detected));
+              selectArea(label);
+              setLocationNotice(`Delivering to: ${area.name}`);
+            } else {
+              const detected = {
+                name: matchedCity.name,
+                area: matchedCity.name,
+                subtitle: `${matchedCity.name} • Auto-detected`,
+                latitude: roundedLat,
+                longitude: roundedLng,
+                detectedAt: new Date().toISOString(),
+              };
+              setDetectedLocation(detected);
+              localStorage.setItem(CUSTOM_LOC_STORAGE_KEY, JSON.stringify(detected));
+              selectArea(matchedCity.name);
+              setLocationNotice(`Delivering to: ${matchedCity.name}`);
+            }
+          } else {
+            // Outside all active city service zones
+            setServiceUnavailable({
+              message:
+                res.data?.message || 'Our services is not available in your city yet.',
+              nearestCity: res.data?.data?.nearest_city || null,
+              distanceKm: res.data?.data?.distance_km ?? null,
+            });
+            setLocationNotice('Our services is not available in your city yet.');
           }
         } catch {
-          // Keep active city fallback
+          setLocationNotice('Could not verify your city right now.');
         }
 
-        setLocationNotice(
-          distanceKm <= 15
-            ? `Delivering to: ${area.name}`
-            : 'Current location updated.'
-        );
         setDetecting(false);
       },
       (err) => {
         setDetecting(false);
         if (err.code === err.PERMISSION_DENIED) {
           setLocationNotice(
-            'Location permission was blocked. Please allow location access in your browser bar or choose a Sukkur area.'
+            'Location permission was blocked. Please allow location access in your browser bar or choose your city.'
           );
         } else {
-          setLocationNotice('Could not detect your location. Please select a Sukkur area.');
+          setLocationNotice('Could not detect your location. Please select your city.');
         }
       },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
@@ -190,15 +219,22 @@ export function useLocation() {
     const city = cities.find((c) => String(c.id) === String(cityId));
     if (city && city.is_active) {
       persistCity(city);
+      const defaultArea = city.slug === 'sukkur' ? SUKKUR_AREAS[0].name : city.name;
+      selectArea(defaultArea);
       setLocationNotice('');
       return true;
     }
     return false;
   };
 
+  const areas =
+    !selectedCity || selectedCity.slug === 'sukkur'
+      ? SUKKUR_AREAS.map((a) => a.name)
+      : [selectedCity.name];
+
   return {
     cities,
-    areas: SUKKUR_AREAS.map((a) => a.name),
+    areas,
     detectedLocation,
     selectedCity,
     selectedArea,
@@ -206,8 +242,10 @@ export function useLocation() {
     coords,
     detecting,
     locationNotice,
+    serviceUnavailable,
     detectLocation,
     selectCityById,
     setLocationNotice,
+    clearServiceUnavailable: () => setServiceUnavailable(null),
   };
 }

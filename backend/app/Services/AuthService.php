@@ -42,8 +42,11 @@ class AuthService
         }
 
         if (! $user->is_active) {
+            $reason = $user->blocked_reason
+                ? "This account has been blocked: {$user->blocked_reason}"
+                : 'This account has been blocked or deactivated by Super Admin.';
             throw ValidationException::withMessages([
-                'email' => ['This account has been deactivated.'],
+                'email' => [$reason],
             ]);
         }
 

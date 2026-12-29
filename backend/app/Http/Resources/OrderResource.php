@@ -42,6 +42,18 @@ class OrderResource extends JsonResource
             'placed_at' => $this->placed_at?->toISOString(),
             'delivered_at' => $this->delivered_at?->toISOString(),
             'cancelled_at' => $this->cancelled_at?->toISOString(),
+            'rider_id' => $this->rider_id,
+            'has_feedback' => $this->relationLoaded('feedback') ? (bool) $this->feedback : false,
+            'feedback' => $this->whenLoaded('feedback', fn () => $this->feedback ? [
+                'food_rating' => (int) $this->feedback->food_rating,
+                'food_comment' => $this->feedback->food_comment,
+                'restaurant_rating' => (int) $this->feedback->restaurant_rating,
+                'restaurant_comment' => $this->feedback->restaurant_comment,
+                'rider_rating' => $this->feedback->rider_rating !== null ? (int) $this->feedback->rider_rating : null,
+                'rider_comment' => $this->feedback->rider_comment,
+                'created_at' => $this->feedback->created_at?->toISOString(),
+            ] : null),
+            'eta' => \App\Services\OrderEtaService::calculate($this->resource),
         ];
     }
 }

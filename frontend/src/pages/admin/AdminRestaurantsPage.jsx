@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Plus, X, CheckCircle2, Store } from 'lucide-react';
-import api from '../../services/api';
+import api, { getApiErrorMessage } from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
+import BlockReasonModal from '../../components/BlockReasonModal';
 
 const EMPTY_FORM = {
   name: '',
@@ -20,7 +22,10 @@ const EMPTY_FORM = {
 };
 
 export default function AdminRestaurantsPage() {
+  const { user } = useAuth();
+  const isSuperAdmin = Boolean(user?.is_super_admin);
   const [restaurants, setRestaurants] = useState([]);
+  const [blockTarget, setBlockTarget] = useState(null);
   const [cities, setCities] = useState([]);
   const [packages, setPackages] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -230,12 +235,21 @@ export default function AdminRestaurantsPage() {
                     <td className="px-4 py-3">
                       <button
                         type="button"
-                        onClick={() => handlePatch(r, { is_active: !r.is_active })}
+                        onClick={() =>
+                          isSuperAdmin
+                            ? setBlockTarget({
+                                id: r.id,
+                                name: r.name,
+                                label: 'Restaurant',
+                                willBlock: r.is_active,
+                              })
+                            : handlePatch(r, { is_active: !r.is_active })
+                        }
                         className={`rounded-full px-3 py-1 text-[10px] font-bold ${
                           r.is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
                         }`}
                       >
-                        {r.is_active ? 'Active' : 'Suspended'}
+                        {r.is_active ? 'Active' : 'Blocked'}
                       </button>
                     </td>
                   </tr>
@@ -377,6 +391,24 @@ export default function AdminRestaurantsPage() {
           </form>
         </div>
       )}
+
+      <BlockReasonModal
+        target={blockTarget}
+        onClose={() => setBlockTarget(null)}
+        onConfirm={async (reason) => {
+          if (!blockTarget) return;
+          try {
+            const res = await api.patch(`/admin/restaurants/${blockTarget.id}/block`, {
+              blocked: blockTarget.willBlock,
+              reason,
+            });
+            flash(res.data?.message || 'Restaurant status updated.');
+            load();
+          } catch (err) {
+            flash(getApiErrorMessage(err));
+          }
+        }}
+      />
     </div>
   );
 }

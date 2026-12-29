@@ -1,10 +1,15 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, Plus, Eye, Star, FileCheck2, Bike } from 'lucide-react';
-import api from '../../services/api';
+import { Search, Plus, Eye, Star, FileCheck2, Bike, Ban, CheckCircle2 } from 'lucide-react';
+import api, { getApiErrorMessage } from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
+import BlockReasonModal from '../../components/BlockReasonModal';
 
 export default function AdminDriversPage() {
+  const { user } = useAuth();
+  const isSuperAdmin = Boolean(user?.is_super_admin);
   const [drivers, setDrivers] = useState([]);
+  const [blockTarget, setBlockTarget] = useState(null);
   const [packages, setPackages] = useState([]);
   const [search, setSearch] = useState('');
   const [onlineFilter, setOnlineFilter] = useState('all');
@@ -238,12 +243,35 @@ export default function AdminDriversPage() {
                       </button>
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <Link
-                        to={`/admin/drivers/${d.id}`}
-                        className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-bold text-slate-700 hover:border-orange-300 hover:text-orange-600"
-                      >
-                        <Eye className="h-3.5 w-3.5" /> View
-                      </Link>
+                      <div className="inline-flex items-center gap-1.5">
+                        {isSuperAdmin && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setBlockTarget({
+                                id: d.id,
+                                name: d.name,
+                                label: 'Rider',
+                                willBlock: d.is_active !== false,
+                              })
+                            }
+                            className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-bold text-white ${
+                              d.is_active !== false
+                                ? 'bg-red-600 hover:bg-red-700'
+                                : 'bg-emerald-600 hover:bg-emerald-700'
+                            }`}
+                          >
+                            {d.is_active !== false ? <Ban className="h-3 w-3" /> : <CheckCircle2 className="h-3 w-3" />}
+                            {d.is_active !== false ? 'Block' : 'Unblock'}
+                          </button>
+                        )}
+                        <Link
+                          to={`/admin/drivers/${d.id}`}
+                          className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-bold text-slate-700 hover:border-orange-300 hover:text-orange-600"
+                        >
+                          <Eye className="h-3.5 w-3.5" /> View
+                        </Link>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -251,6 +279,24 @@ export default function AdminDriversPage() {
           </table>
         </div>
       </div>
+
+      <BlockReasonModal
+        target={blockTarget}
+        onClose={() => setBlockTarget(null)}
+        onConfirm={async (reason) => {
+          if (!blockTarget) return;
+          try {
+            await api.patch(`/admin/users/${blockTarget.id}/block`, {
+              blocked: blockTarget.willBlock,
+              reason,
+            });
+            load();
+          } catch (err) {
+            setOnlineFilter((v) => v);
+            console.error(getApiErrorMessage(err));
+          }
+        }}
+      />
     </div>
   );
 }

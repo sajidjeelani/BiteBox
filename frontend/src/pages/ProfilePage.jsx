@@ -9,11 +9,16 @@ import {
   RotateCcw,
   Trash2,
   CheckCircle2,
+  Flag,
+  Star,
 } from 'lucide-react';
 import api, { getApiErrorMessage } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { useLanguage } from '../context/LanguageContext';
+import ReportsPortalView from '../components/ReportsPortalView';
+import OrderFeedbackModal from '../components/OrderFeedbackModal';
+import EmailPreferencesCard from '../components/EmailPreferencesCard';
 
 const ORDER_STEPS = [
   { key: 'pending', labelKey: 'order_placed' },
@@ -62,6 +67,7 @@ export default function ProfilePage({ location }) {
     is_default: false,
   });
   const [notice, setNotice] = useState('');
+  const [feedbackOrder, setFeedbackOrder] = useState(null);
 
   const loadOrders = useCallback(async () => {
     if (!isAuthenticated) return;
@@ -174,6 +180,7 @@ export default function ProfilePage({ location }) {
     { id: 'history', label: `${t('order_history')} (${historyOrders.length})`, icon: History },
     { id: 'payments', label: t('payments_cod'), icon: CreditCard },
     { id: 'addresses', label: t('addresses'), icon: MapPin },
+    { id: 'reports', label: 'Reports', icon: Flag },
     { id: 'account', label: t('account'), icon: User },
   ];
 
@@ -233,7 +240,9 @@ export default function ProfilePage({ location }) {
               const badgeLabel =
                 order.status === 'ordered' || order.status === 'pending'
                   ? 'Placed'
-                  : order.status.replaceAll('_', ' ');
+                  : order.status === 'out_for_delivery'
+                    ? 'Picked Up'
+                    : order.status.replaceAll('_', ' ');
               const isPlacedOnly = displayStatus === 'pending';
               return (
                 <div
@@ -257,6 +266,19 @@ export default function ProfilePage({ location }) {
                       {badgeLabel}
                     </span>
                   </div>
+
+                  {order.eta && (
+                    <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-800">
+                      <Clock className="h-4 w-4 shrink-0 text-emerald-600" />
+                      <span>Expected Arrival: {order.eta.label}</span>
+                      {order.eta.is_live && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-extrabold text-white">
+                          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
+                          Live GPS
+                        </span>
+                      )}
+                    </div>
+                  )}
 
                   {/* Status timeline */}
                   <div className="mt-5 grid grid-cols-3 gap-2 sm:grid-cols-6">
@@ -345,16 +367,44 @@ export default function ProfilePage({ location }) {
                   <p className="mt-1 text-xs font-bold text-slate-900">
                     PKR {Number(order.total_amount).toLocaleString()} • {order.payment_method.toUpperCase()}
                   </p>
+                  {order.has_feedback && order.feedback && (
+                    <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] font-semibold text-amber-700">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5">
+                        <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                        Food: {order.feedback.food_rating}/5
+                      </span>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5">
+                        Restaurant: {order.feedback.restaurant_rating}/5
+                      </span>
+                      {order.feedback.rider_rating && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5">
+                          Rider: {order.feedback.rider_rating}/5
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => handleReorder(order)}
-                  className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-orange-500 px-4 py-2 text-xs font-bold text-white hover:bg-orange-600"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  Reorder
-                </button>
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  {order.status === 'delivered' && !order.has_feedback && (
+                    <button
+                      type="button"
+                      onClick={() => setFeedbackOrder(order)}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-bold text-amber-800 hover:bg-amber-100"
+                    >
+                      <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
+                      Rate Order
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => handleReorder(order)}
+                    className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-orange-500 px-4 py-2 text-xs font-bold text-white hover:bg-orange-600"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Reorder
+                  </button>
+                </div>
               </div>
             ))
           )}
@@ -554,6 +604,26 @@ export default function ProfilePage({ location }) {
           </button>
         </form>
       )}
+
+      {tab === 'account' && (
+        <div className="mt-5 max-w-lg">
+          <EmailPreferencesCard />
+        </div>
+      )}
+
+      {/* Reports */}
+      {tab === 'reports' && (
+        <ReportsPortalView title="My Reports & Support" />
+      )}
+
+      <OrderFeedbackModal
+        order={feedbackOrder}
+        onClose={() => setFeedbackOrder(null)}
+        onSubmitted={() => {
+          setNotice('Thank you for your feedback!');
+          loadOrders();
+        }}
+      />
     </div>
   );
 }

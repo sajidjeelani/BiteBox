@@ -17,6 +17,7 @@ class UserResource extends JsonResource
             'role' => $this->role,
             'avatar_url' => $this->avatar_url,
             'is_active' => (bool) $this->is_active,
+            'is_online' => (bool) $this->is_online,
             'city_id' => $this->city_id,
             'city' => new CityResource($this->whenLoaded('city')),
             'created_at' => $this->created_at?->toISOString(),

@@ -6,15 +6,22 @@ use App\Http\Controllers\Api\V1\Admin\AdminDashboardController;
 use App\Http\Controllers\Api\V1\Admin\AdminDriverController;
 use App\Http\Controllers\Api\V1\Admin\AdminLiveOrderController;
 use App\Http\Controllers\Api\V1\Admin\AdminManagementController;
+use App\Http\Controllers\Api\V1\Admin\AdminBlockController;
 use App\Http\Controllers\Api\V1\Admin\AdminCashCollectionController;
 use App\Http\Controllers\Api\V1\Admin\AdminPackageController;
+use App\Http\Controllers\Api\V1\Admin\AdminReportController;
 use App\Http\Controllers\Api\V1\Admin\AdminRestaurantController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CityController;
 use App\Http\Controllers\Api\V1\Driver\DriverPanelController;
+use App\Http\Controllers\Api\V1\EmailPreferenceController;
 use App\Http\Controllers\Api\V1\OrderController;
+use App\Http\Controllers\Api\V1\OrderFeedbackController;
 use App\Http\Controllers\Api\V1\PaymentController;
+use App\Http\Controllers\Api\V1\ReportController;
 use App\Http\Controllers\Api\V1\RestaurantController;
+use App\Http\Controllers\Api\V1\SubscriptionController;
+use App\Http\Controllers\Api\V1\Admin\AdminSubscriptionRequestController;
 use App\Http\Controllers\Api\V1\Vendor\VendorAdController;
 use App\Http\Controllers\Api\V1\Vendor\VendorDashboardController;
 use App\Http\Controllers\Api\V1\Vendor\VendorMenuController;
@@ -76,6 +83,10 @@ Route::prefix('v1')->group(function () {
     Route::get('/restaurants/{identifier}/direct-payment-options', [RestaurantController::class, 'directPaymentOptions']);
     Route::get('/restaurants/{identifier}', [RestaurantController::class, 'show']);
 
+    // Public Packages & Subscription Requests (guest or logged-in)
+    Route::get('/packages', [SubscriptionController::class, 'packages']);
+    Route::post('/subscription-requests', [SubscriptionController::class, 'submitRequest'])->middleware('throttle:10,1');
+
     // Public Authentication endpoints (Customers only; restaurants registered via Super Admin only)
     Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:10,1');
     Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
@@ -96,13 +107,25 @@ Route::prefix('v1')->group(function () {
         // Orders (Placement, Tracking, History)
         Route::get('/orders', [OrderController::class, 'index']);
         Route::post('/orders', [OrderController::class, 'store']);
+        Route::get('/orders/{order}/feedback', [OrderFeedbackController::class, 'show']);
+        Route::post('/orders/{order}/feedback', [OrderFeedbackController::class, 'store']);
         Route::get('/orders/{identifier}', [OrderController::class, 'show']);
+
+        // Universal Reports & Issue Submissions (Customer, Vendor, Rider)
+        Route::get('/reports/categories', [ReportController::class, 'categories']);
+        Route::get('/reports', [ReportController::class, 'index']);
+        Route::post('/reports', [ReportController::class, 'store']);
 
         // Payments & COD History
         Route::get('/payments', [PaymentController::class, 'index']);
 
+        // My Subscription & Email Notification Preferences (all roles)
+        Route::get('/my-subscription', [SubscriptionController::class, 'mySubscription']);
+        Route::get('/email-preferences', [EmailPreferenceController::class, 'show']);
+        Route::put('/email-preferences', [EmailPreferenceController::class, 'update']);
+
         // Vendor / Restaurant Portal endpoints (strictly vendor role only)
-        Route::prefix('vendor')->group(function () {
+        Route::prefix('vendor')->middleware(\App\Http\Middleware\EnsureWebPortalAccess::class)->group(function () {
             Route::get('/dashboard', [VendorDashboardController::class, 'index']);
             Route::get('/restaurant', [VendorRestaurantController::class, 'show']);
             Route::put('/restaurant', [VendorRestaurantController::class, 'update']);
@@ -159,6 +182,10 @@ Route::prefix('v1')->group(function () {
             Route::post('/packages/{package}/assign-restaurant/{restaurant}', [AdminPackageController::class, 'assignToRestaurant']);
             Route::post('/packages/{package}/assign-driver/{user}', [AdminPackageController::class, 'assignToDriver']);
 
+            // Subscription Requests Review & Approval
+            Route::get('/subscription-requests', [AdminSubscriptionRequestController::class, 'index']);
+            Route::patch('/subscription-requests/{subscriptionRequest}', [AdminSubscriptionRequestController::class, 'review']);
+
             Route::get('/cash-collections', [AdminCashCollectionController::class, 'index']);
             Route::post('/cash-collections', [AdminCashCollectionController::class, 'store']);
 
@@ -166,7 +193,11 @@ Route::prefix('v1')->group(function () {
             Route::get('/ads', [AdminAdController::class, 'index']);
             Route::patch('/ads/{ad}/review', [AdminAdController::class, 'review']);
 
-            // Global Settings (Business Setup + Open/Close Orders + Branding Upload)
+            // Global Settings (Business Setup + Open/Close Orders + Branding Upload + Cities)
+            Route::get('/cities', [\App\Http\Controllers\Api\V1\Admin\AdminCityController::class, 'index']);
+            Route::post('/cities', [\App\Http\Controllers\Api\V1\Admin\AdminCityController::class, 'store']);
+            Route::put('/cities/{city}', [\App\Http\Controllers\Api\V1\Admin\AdminCityController::class, 'update']);
+            Route::delete('/cities/{city}', [\App\Http\Controllers\Api\V1\Admin\AdminCityController::class, 'destroy']);
             Route::get('/settings', [AdminManagementController::class, 'getSettings']);
             Route::put('/settings/business', [AdminManagementController::class, 'updateBusinessSettings']);
             Route::post('/settings/upload', [AdminManagementController::class, 'uploadBranding']);
@@ -192,10 +223,18 @@ Route::prefix('v1')->group(function () {
 
             // Customers
             Route::get('/customers', [AdminManagementController::class, 'listCustomers']);
+
+            // Reports & Complaints Review
+            Route::get('/reports', [AdminReportController::class, 'index']);
+            Route::patch('/reports/{report}', [AdminReportController::class, 'update']);
+
+            // Super Admin Block / Unblock (Users, Riders, Restaurants)
+            Route::patch('/users/{user}/block', [AdminBlockController::class, 'toggleUserBlock']);
+            Route::patch('/restaurants/{restaurant}/block', [AdminBlockController::class, 'toggleRestaurantBlock']);
         });
 
         // Driver / Rider Panel endpoints (strictly role: rider, own assigned orders only)
-        Route::prefix('driver')->group(function () {
+        Route::prefix('driver')->middleware(\App\Http\Middleware\EnsureWebPortalAccess::class)->group(function () {
             Route::get('/dashboard', [DriverPanelController::class, 'dashboard']);
             Route::patch('/toggle-online', [DriverPanelController::class, 'toggleOnline']);
             Route::get('/orders', [DriverPanelController::class, 'orders']);
@@ -208,6 +247,8 @@ Route::prefix('v1')->group(function () {
             Route::post('/payments/qr', [DriverPanelController::class, 'uploadPaymentQr']);
             Route::post('/change-requests', [DriverPanelController::class, 'submitChangeRequest']);
             Route::get('/reviews', [DriverPanelController::class, 'reviews']);
+            Route::post('/push-token', [DriverPanelController::class, 'updatePushToken']);
+            Route::post('/location', [DriverPanelController::class, 'updateLocation']);
         });
     });
 });

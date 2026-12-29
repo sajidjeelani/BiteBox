@@ -8,6 +8,7 @@ use App\Models\OrderItem;
 use App\Models\OrderStatusLog;
 use App\Models\SystemSetting;
 use App\Models\User;
+use App\Services\ExpoPushService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -156,6 +157,8 @@ class AdminLiveOrderController extends BaseAdminController
             'note' => $data['note'] ?? 'Status updated by Super Admin',
         ]);
 
+        \App\Services\OrderEmailService::notifyOrderEvent($order->fresh(), $data['status']);
+
         return $this->show($request, $order);
     }
 
@@ -173,6 +176,27 @@ class AdminLiveOrderController extends BaseAdminController
             'rider_id' => 'nullable|integer|exists:users,id',
         ]);
 
+        if (! empty($data['rider_id'])) {
+            $driverProfile = \App\Models\DriverProfile::with('package')
+                ->where('user_id', $data['rider_id'])
+                ->first();
+            $pkg = $driverProfile?->package;
+            if ($pkg && $pkg->max_orders !== null) {
+                $monthlyRiderOrders = Order::where('rider_id', $data['rider_id'])
+                    ->whereYear('created_at', now()->year)
+                    ->whereMonth('created_at', now()->month)
+                    ->where('status', '!=', 'cancelled')
+                    ->count();
+                if ($monthlyRiderOrders >= (int) $pkg->max_orders) {
+                    return $this->errorResponse(
+                        "This rider has reached their monthly order limit ({$pkg->max_orders} orders on the {$pkg->name} plan). Please assign another rider or upgrade their package.",
+                        ['limit_reached' => true, 'max_orders' => (int) $pkg->max_orders],
+                        422
+                    );
+                }
+            }
+        }
+
         $order->update(['rider_id' => $data['rider_id'] ?? null]);
 
         if ($order->rider_id) {
@@ -183,6 +207,22 @@ class AdminLiveOrderController extends BaseAdminController
                 'changed_by' => $request->user()->id,
                 'note' => 'Driver assigned: ' . ($rider?->name ?? 'Rider #' . $order->rider_id),
             ]);
+
+            if ($rider) {
+                $order->loadMissing('restaurant:id,name');
+                $restName = $order->restaurant?->name ?? 'Restaurant';
+                $amount = number_format((float) $order->total_amount, 0);
+                ExpoPushService::sendToUser(
+                    $rider,
+                    "New Delivery Assigned: {$order->order_number}",
+                    "Pickup from {$restName} • Total Rs. {$amount}",
+                    [
+                        'type' => 'order_assigned',
+                        'order_id' => $order->id,
+                        'order_number' => $order->order_number,
+                    ]
+                );
+            }
         }
 
         return $this->show($request, $order);

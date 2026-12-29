@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { Save, Upload, CheckCircle2, Clock, Truck, Store } from 'lucide-react';
 import api from '../../services/api';
+import EmailPreferencesCard from '../../components/EmailPreferencesCard';
 
 const DAYS = [
   ['monday', 'Monday'],
@@ -353,6 +354,8 @@ export default function VendorSettingsPage() {
           })}
         </div>
       </div>
+
+      <EmailPreferencesCard />
     </form>
   );
 }

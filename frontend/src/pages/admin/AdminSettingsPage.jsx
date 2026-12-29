@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import api from '../../services/api';
 import { useSettings } from '../../context/SettingsContext';
+import EmailPreferencesCard from '../../components/EmailPreferencesCard';
 
 const TIMEZONES = [
   { value: 'Asia/Karachi', label: '(GMT+05:00) Karachi, Islamabad, Lahore' },
@@ -251,6 +252,8 @@ export default function AdminSettingsPage() {
           </div>
         </div>
       </div>
+
+      <EmailPreferencesCard />
 
       <form onSubmit={handleSaveBusiness} className="space-y-6">
         {/* 2. Company Information */}

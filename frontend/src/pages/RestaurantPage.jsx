@@ -9,6 +9,7 @@ import {
   Plus,
   Utensils,
   MapPin,
+  Flag,
 } from 'lucide-react';
 import api from '../services/api';
 import { useCart } from '../context/CartContext';
@@ -202,6 +203,13 @@ export default function RestaurantPage() {
             </div>
 
             <div className="flex flex-wrap gap-3 text-xs font-semibold text-slate-700">
+              <Link
+                to={`/profile?tab=reports&category=restaurant_issue&subject=${encodeURIComponent(`Report: ${restaurant.name}`)}`}
+                className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 font-bold text-rose-700 transition hover:bg-rose-100"
+              >
+                <Flag className="h-3.5 w-3.5" />
+                Report
+              </Link>
               <span className="inline-flex items-center gap-1 rounded-xl bg-amber-50 px-3 py-2 text-amber-800">
                 <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
                 {Number(restaurant.rating).toFixed(1)} ({restaurant.total_reviews})

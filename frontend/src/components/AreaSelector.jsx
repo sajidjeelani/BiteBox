@@ -172,6 +172,37 @@ export default function AreaSelector({ location }) {
       {/* Popover Menu */}
       {open && (
         <div className="absolute left-0 top-full z-50 mt-2.5 w-80 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+          {/* Active Cities Switcher */}
+          {(location.cities || []).length > 0 && (
+            <div className="border-b border-slate-100 bg-white px-3.5 py-2.5">
+              <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                Available Cities
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {location.cities.map((c) => {
+                  const active = location.selectedCity?.id === c.id;
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => {
+                        location.selectCityById(c.id);
+                        setOpen(false);
+                      }}
+                      className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
+                        active
+                          ? 'bg-orange-500 text-white'
+                          : 'bg-slate-100 text-slate-600 hover:bg-orange-50 hover:text-orange-600'
+                      }`}
+                    >
+                      {c.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {/* Header + Search */}
           <div className="border-b border-slate-100 bg-slate-50/70 p-3">
             <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">

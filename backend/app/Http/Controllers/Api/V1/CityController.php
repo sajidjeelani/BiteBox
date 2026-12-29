@@ -37,12 +37,34 @@ class CityController extends BaseApiController
         $lat = $request->query('latitude');
         $lng = $request->query('longitude');
 
-        $city = ($lat !== null && $lng !== null && is_numeric($lat) && is_numeric($lng))
-            ? $this->cityService->resolveCityByCoordinates((float) $lat, (float) $lng)
-            : $this->cityService->getDefaultCity();
+        if ($lat !== null && $lng !== null && is_numeric($lat) && is_numeric($lng)) {
+            $check = $this->cityService->inspectCoordinates((float) $lat, (float) $lng);
+            if (! $check['available'] || ! $check['city']) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Our services is not available in your city yet.',
+                    'data' => [
+                        'service_available' => false,
+                        'city' => null,
+                        'nearest_city' => $check['nearest_city'] ? new CityResource($check['nearest_city']) : null,
+                        'distance_km' => $check['distance_km'],
+                    ],
+                    'errors' => null,
+                ], 200);
+            }
+
+            return $this->successResponse(
+                new CityResource($check['city']),
+                'Active city resolved successfully.'
+            );
+        }
+
+        $city = $this->cityService->getDefaultCity();
 
         if (! $city) {
-            return $this->errorResponse('No active city is available right now.', null, 404);
+            return $this->errorResponse('Our services is not available in your city yet.', [
+                'service_available' => false,
+            ], 404);
         }
 
         return $this->successResponse(

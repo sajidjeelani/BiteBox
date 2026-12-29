@@ -15,6 +15,13 @@ class Package extends Model
         'duration_days',
         'commission_rate',
         'max_limit',
+        'max_orders',
+        'max_menu_items',
+        'web_portal_access',
+        'order_notifications',
+        'cod_payout_label',
+        'digital_payout_days',
+        'is_trial',
         'description',
         'features',
         'is_active',
@@ -28,6 +35,12 @@ class Package extends Model
             'duration_days' => 'integer',
             'commission_rate' => 'decimal:2',
             'max_limit' => 'integer',
+            'max_orders' => 'integer',
+            'max_menu_items' => 'integer',
+            'web_portal_access' => 'boolean',
+            'order_notifications' => 'boolean',
+            'digital_payout_days' => 'integer',
+            'is_trial' => 'boolean',
             'features' => 'array',
             'is_active' => 'boolean',
             'sort_order' => 'integer',
@@ -42,5 +55,10 @@ class Package extends Model
     public function driverProfiles(): HasMany
     {
         return $this->hasMany(DriverProfile::class);
+    }
+
+    public function subscriptionRequests(): HasMany
+    {
+        return $this->hasMany(SubscriptionRequest::class);
     }
 }

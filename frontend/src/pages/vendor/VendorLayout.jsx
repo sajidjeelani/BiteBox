@@ -15,6 +15,7 @@ import {
   ExternalLink,
   Bell,
   BellRing,
+  Flag,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useSettings } from '../../context/SettingsContext';
@@ -44,6 +45,7 @@ const NAV_ITEMS = [
   { to: '/vendor/menu', labelKey: 'menu_options', icon: UtensilsCrossed },
   { to: '/vendor/ads', labelKey: 'advertisements', icon: Megaphone },
   { to: '/vendor/payments', labelKey: 'payments_qr', icon: CreditCard },
+  { to: '/vendor/reports', labelKey: 'reports_complaints', icon: Flag },
   { to: '/vendor/settings', labelKey: 'restaurant_profile', icon: Settings },
 ];
 

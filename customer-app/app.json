@@ -1,0 +1,39 @@
+{
+  "expo": {
+    "name": "BiteBox",
+    "slug": "bitebox-customer",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "backgroundColor": "#f97316",
+      "resizeMode": "contain"
+    },
+    "android": {
+      "package": "pk.bitebox.customer",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#f97316"
+      },
+      "permissions": [
+        "android.permission.INTERNET"
+      ]
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "pk.bitebox.customer"
+    },
+    "plugins": [
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 23,
+            "compileSdkVersion": 34,
+            "targetSdkVersion": 34
+          }
+        }
+      ]
+    ]
+  }
+}

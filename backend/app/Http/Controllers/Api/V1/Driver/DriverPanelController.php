@@ -312,6 +312,10 @@ class DriverPanelController extends BaseApiController
 
         $order->update($updates);
 
+        if (isset($updates['status'])) {
+            \App\Services\OrderEmailService::notifyOrderEvent($order->fresh(), $updates['status']);
+        }
+
         $cashInHand = null;
         if ($driverStatus === 'delivered') {
             $cashInHand = DriverCashCollection::cashInHandForDriver($request->user()->id);
@@ -592,5 +596,55 @@ class DriverPanelController extends BaseApiController
         $url = url('uploads/drivers/' . $name);
 
         return $this->successResponse(['url' => $url], 'QR code image uploaded.');
+    }
+
+    /**
+     * POST /api/v1/driver/push-token — Save or clear the rider's Expo push token.
+     */
+    public function updatePushToken(Request $request): JsonResponse
+    {
+        if ($denied = $this->ensureRider($request)) {
+            return $denied;
+        }
+
+        $data = $request->validate([
+            'expo_push_token' => 'nullable|string|max:255',
+        ]);
+
+        $token = isset($data['expo_push_token']) ? trim((string) $data['expo_push_token']) : null;
+        if ($token === '') {
+            $token = null;
+        }
+
+        $request->user()->update(['expo_push_token' => $token]);
+
+        return $this->successResponse([
+            'saved' => $token !== null,
+        ], $token ? 'Push token saved.' : 'Push token cleared.');
+    }
+
+    /**
+     * POST /api/v1/driver/location — Update rider live GPS coordinates for customer ETA.
+     */
+    public function updateLocation(Request $request): JsonResponse
+    {
+        if ($denied = $this->ensureRider($request)) {
+            return $denied;
+        }
+
+        $data = $request->validate([
+            'latitude' => 'required|numeric|between:-90,90',
+            'longitude' => 'required|numeric|between:-180,180',
+        ]);
+
+        $request->user()->update([
+            'current_latitude' => $data['latitude'],
+            'current_longitude' => $data['longitude'],
+            'location_updated_at' => now(),
+        ]);
+
+        return $this->successResponse([
+            'updated_at' => now()->toIso8601String(),
+        ], 'Location updated.');
     }
 }

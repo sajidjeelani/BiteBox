@@ -84,6 +84,21 @@ class VendorMenuController extends BaseVendorController
             return $restaurant;
         }
 
+        // Enforce active package max_menu_items cap for vendors
+        if (! $request->user()->isAdmin()) {
+            $pkg = $restaurant->package;
+            if ($pkg && $pkg->max_menu_items !== null) {
+                $currentCount = MenuItem::where('restaurant_id', $restaurant->id)->count();
+                if ($currentCount >= (int) $pkg->max_menu_items) {
+                    return $this->errorResponse(
+                        "Your {$pkg->name} plan allows up to {$pkg->max_menu_items} menu items. Please upgrade your subscription package to add more.",
+                        ['limit_reached' => true, 'max_menu_items' => (int) $pkg->max_menu_items],
+                        422
+                    );
+                }
+            }
+        }
+
         $data = $this->validateItem($request);
 
         $item = DB::transaction(function () use ($restaurant, $data) {
