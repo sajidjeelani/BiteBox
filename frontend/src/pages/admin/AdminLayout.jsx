@@ -21,6 +21,9 @@ import {
   Banknote,
   Flag,
   MapPin,
+  Tag,
+  Truck,
+  Gift,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useSettings } from '../../context/SettingsContext';
@@ -69,6 +72,9 @@ const SIDEBAR_GROUPS = [
     titleKey: 'nav_promotions',
     items: [
       { to: '/admin/ads', labelKey: 'advertisements', icon: Megaphone },
+      { to: '/admin/coupons', labelKey: 'coupons_promo', icon: Tag },
+      { to: '/admin/free-delivery', labelKey: 'free_delivery_offers', icon: Truck },
+      { to: '/admin/referrals', labelKey: 'referral_program', icon: Gift },
     ],
   },
   {

@@ -88,6 +88,31 @@ class VendorOrderController extends BaseVendorController
             'cancellation_reason' => 'nullable|string|max:255',
         ]);
 
+        // M2: Block modifying terminal orders and disallow invalid backward jumps
+        if (in_array($order->status, ['delivered', 'cancelled'], true) && $data['status'] !== $order->status) {
+            return $this->errorResponse("Cannot change status of an order that is already {$order->status}.", null, 422);
+        }
+
+        $orderRank = [
+            'pending' => 1,
+            'confirmed' => 2,
+            'preparing' => 3,
+            'ready_for_pickup' => 4,
+            'out_for_delivery' => 5,
+            'delivered' => 6,
+        ];
+        if (
+            $data['status'] !== 'cancelled' &&
+            isset($orderRank[$order->status], $orderRank[$data['status']]) &&
+            $orderRank[$data['status']] < $orderRank[$order->status]
+        ) {
+            return $this->errorResponse(
+                "Cannot move order backward from {$order->status} to {$data['status']}.",
+                null,
+                422
+            );
+        }
+
         $updates = ['status' => $data['status']];
 
         if (array_key_exists('estimated_prep_minutes', $data) && $data['estimated_prep_minutes'] !== null) {
@@ -104,6 +129,7 @@ class VendorOrderController extends BaseVendorController
         if ($data['status'] === 'cancelled') {
             $updates['cancelled_at'] = now();
             $updates['cancellation_reason'] = $data['cancellation_reason'] ?? 'Cancelled by restaurant.';
+            app(\App\Services\PromotionService::class)->releaseCouponUsage($order);
         }
 
         $order->update($updates);
@@ -119,6 +145,9 @@ class VendorOrderController extends BaseVendorController
         $order->load(['items', 'customer:id,name,email,phone', 'statusLogs']);
 
         \App\Services\OrderEmailService::notifyOrderEvent($order, $data['status']);
+        if ($data['status'] === 'delivered') {
+            app(\App\Services\ReferralService::class)->handleOrderDelivered($order);
+        }
 
         return $this->successResponse($this->formatOrder($order), 'Order status updated.');
     }

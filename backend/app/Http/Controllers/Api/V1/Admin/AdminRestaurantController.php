@@ -97,6 +97,7 @@ class AdminRestaurantController extends BaseAdminController
             'owner_email' => 'required|email|unique:users,email',
             'owner_phone' => 'nullable|string|max:30',
             'owner_password' => 'required|string|min:6',
+            'referral_code' => 'nullable|string|max:24',
         ]);
 
         $result = DB::transaction(function () use ($data) {
@@ -148,7 +149,14 @@ class AdminRestaurantController extends BaseAdminController
                 'is_active' => true,
             ]);
 
-            return $restaurant->load(['city:id,name', 'owner:id,name,email,phone', 'primaryBranch']);
+            $refService = app(\App\Services\ReferralService::class);
+            $refService->ensureUserReferralCode($owner);
+            $refService->ensureRestaurantReferralCode($restaurant);
+            if (! empty($data['referral_code'])) {
+                $refService->attachRestaurantReferral($restaurant, $data['referral_code'], auth()->id());
+            }
+
+            return $restaurant->fresh()->load(['city:id,name', 'owner:id,name,email,phone', 'primaryBranch']);
         });
 
         return $this->successResponse($result, 'Restaurant and vendor account registered successfully.', 201);

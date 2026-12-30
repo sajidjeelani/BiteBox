@@ -20,6 +20,14 @@ const EMPTY_FORM = (targetType) => ({
   duration_days: 30,
   commission_rate: 0,
   max_limit: '',
+  max_orders: '',
+  max_menu_items: '',
+  web_portal_access: true,
+  order_notifications: true,
+  cod_payout_label: 'Instant Cash receive on COD Order delivery',
+  digital_payout_days: 0,
+  is_trial: false,
+  requires_cnic: false,
   description: '',
   features_text: '',
   is_active: true,
@@ -96,6 +104,14 @@ export default function AdminPackagesPage() {
       duration_days: pkg.duration_days ?? 30,
       commission_rate: pkg.commission_rate ?? 0,
       max_limit: pkg.max_limit ?? '',
+      max_orders: pkg.max_orders ?? '',
+      max_menu_items: pkg.max_menu_items ?? '',
+      web_portal_access: pkg.web_portal_access !== false,
+      order_notifications: pkg.order_notifications !== false,
+      cod_payout_label: pkg.cod_payout_label || 'Instant Cash receive on COD Order delivery',
+      digital_payout_days: pkg.digital_payout_days ?? 0,
+      is_trial: Boolean(pkg.is_trial),
+      requires_cnic: Boolean(pkg.requires_cnic),
       description: pkg.description || '',
       features_text: (pkg.features || []).join('\n'),
       is_active: pkg.is_active,
@@ -113,7 +129,20 @@ export default function AdminPackagesPage() {
       price: Number(form.price || 0),
       duration_days: Number(form.duration_days || 0),
       commission_rate: Number(form.commission_rate || 0),
-      max_limit: form.max_limit === '' ? null : Number(form.max_limit),
+      max_limit: form.max_orders === '' ? null : Number(form.max_orders),
+      max_orders: form.max_orders === '' ? null : Number(form.max_orders),
+      max_menu_items:
+        form.target_type === 'restaurant'
+          ? form.max_menu_items === ''
+            ? null
+            : Number(form.max_menu_items)
+          : null,
+      web_portal_access: Boolean(form.web_portal_access),
+      order_notifications: Boolean(form.order_notifications),
+      cod_payout_label: form.cod_payout_label.trim() || 'Instant Cash receive on COD Order delivery',
+      digital_payout_days: Number(form.digital_payout_days || 0),
+      is_trial: Boolean(form.is_trial),
+      requires_cnic: Boolean(form.requires_cnic),
       description: form.description.trim() || null,
       features: form.features_text
         .split('\n')
@@ -299,9 +328,19 @@ export default function AdminPackagesPage() {
                   Commission: {pkg.commission_rate}%
                 </span>
                 <span className="rounded-lg bg-slate-100 px-2 py-1 text-slate-700">
-                  {tab === 'restaurant' ? 'Max Items' : 'Max Orders/Day'}:{' '}
-                  {pkg.max_limit !== null ? pkg.max_limit : 'Unlimited'}
+                  Max Orders:{' '}
+                  {(pkg.max_orders ?? pkg.max_limit) !== null && (pkg.max_orders ?? pkg.max_limit) !== undefined
+                    ? (pkg.max_orders ?? pkg.max_limit)
+                    : 'Unlimited'}
                 </span>
+                {tab === 'restaurant' && (
+                  <span className="rounded-lg bg-slate-100 px-2 py-1 text-slate-700">
+                    Max Menu Items:{' '}
+                    {pkg.max_menu_items !== null && pkg.max_menu_items !== undefined
+                      ? pkg.max_menu_items
+                      : 'Unlimited'}
+                  </span>
+                )}
               </div>
 
               {pkg.features?.length > 0 && (
@@ -432,18 +471,57 @@ export default function AdminPackagesPage() {
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block font-bold text-slate-700">
-                    {form.target_type === 'restaurant' ? 'Max Menu Items' : 'Max Daily Orders'}
-                  </label>
+                  <label className="mb-1 block font-bold text-slate-700">Max Orders</label>
                   <input
                     type="number"
                     min="0"
-                    value={form.max_limit}
-                    onChange={(e) => setForm({ ...form, max_limit: e.target.value })}
+                    value={form.max_orders}
+                    onChange={(e) => setForm({ ...form, max_orders: e.target.value })}
                     placeholder="Leave blank for unlimited"
                     className="w-full rounded-xl border border-slate-200 px-3 py-2 outline-none focus:border-orange-400"
                   />
                 </div>
+                {form.target_type === 'restaurant' ? (
+                  <div>
+                    <label className="mb-1 block font-bold text-slate-700">Max Menu Items</label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={form.max_menu_items}
+                      onChange={(e) => setForm({ ...form, max_menu_items: e.target.value })}
+                      placeholder="Leave blank for unlimited"
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 outline-none focus:border-orange-400"
+                    />
+                  </div>
+                ) : (
+                  <div>
+                    <label className="mb-1 block font-bold text-slate-700">Digital Payout Days</label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={form.digital_payout_days}
+                      onChange={(e) => setForm({ ...form, digital_payout_days: e.target.value })}
+                      placeholder="0 = Same day"
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 outline-none focus:border-orange-400"
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {form.target_type === 'restaurant' && (
+                  <div>
+                    <label className="mb-1 block font-bold text-slate-700">Digital Payout Days</label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={form.digital_payout_days}
+                      onChange={(e) => setForm({ ...form, digital_payout_days: e.target.value })}
+                      placeholder="0 = Same day"
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 outline-none focus:border-orange-400"
+                    />
+                  </div>
+                )}
                 <div>
                   <label className="mb-1 block font-bold text-slate-700">Sort Order</label>
                   <input
@@ -454,6 +532,45 @@ export default function AdminPackagesPage() {
                     className="w-full rounded-xl border border-slate-200 px-3 py-2 outline-none focus:border-orange-400"
                   />
                 </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 pt-1 text-xs">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(form.web_portal_access)}
+                    onChange={(e) => setForm({ ...form, web_portal_access: e.target.checked })}
+                    className="h-4 w-4 accent-orange-500"
+                  />
+                  <span className="font-semibold text-slate-700">Web Portal Access</span>
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(form.order_notifications)}
+                    onChange={(e) => setForm({ ...form, order_notifications: e.target.checked })}
+                    className="h-4 w-4 accent-orange-500"
+                  />
+                  <span className="font-semibold text-slate-700">Order Notifications</span>
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(form.is_trial)}
+                    onChange={(e) => setForm({ ...form, is_trial: e.target.checked })}
+                    className="h-4 w-4 accent-orange-500"
+                  />
+                  <span className="font-semibold text-slate-700">Trial Plan (7 days)</span>
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(form.requires_cnic)}
+                    onChange={(e) => setForm({ ...form, requires_cnic: e.target.checked })}
+                    className="h-4 w-4 accent-rose-500"
+                  />
+                  <span className="font-semibold text-rose-700">Valid CNIC Required</span>
+                </label>
               </div>
 
               <div>

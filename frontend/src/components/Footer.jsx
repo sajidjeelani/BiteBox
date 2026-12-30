@@ -71,6 +71,11 @@ export default function Footer({ location }) {
                   {t('become_rider')} ({cityName})
                 </Link>
               </li>
+              <li>
+                <Link to="/referral-program" className="font-semibold text-orange-400 hover:text-orange-300">
+                  Referral Program
+                </Link>
+              </li>
               <li>{t('vendor_plans')}</li>
               <li>{t('order_protection')}</li>
             </ul>

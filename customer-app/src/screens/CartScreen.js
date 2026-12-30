@@ -37,6 +37,9 @@ export default function CartScreen({ navigation }) {
   const [placing, setPlacing] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [couponInput, setCouponInput] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState('');
+  const [promoPreview, setPromoPreview] = useState(null);
 
   const loadAddresses = useCallback(async () => {
     if (!user) return;
@@ -73,6 +76,7 @@ export default function CartScreen({ navigation }) {
         restaurant_id: restaurant.id,
         payment_method: paymentMethod,
         payment_reference: paymentRef.trim() || undefined,
+        coupon_code: appliedCoupon || undefined,
         customer_notes: notes.trim() || undefined,
         items: items.map((x) => ({
           menu_item_id: x.menu_item_id,
@@ -249,17 +253,67 @@ export default function CartScreen({ navigation }) {
         </View>
 
         <View style={styles.card}>
+          <Text style={styles.secTitle}>Coupon Code</Text>
+          <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
+            <TextInput
+              value={couponInput}
+              onChangeText={(txt) => setCouponInput(txt.toUpperCase())}
+              placeholder="Enter coupon code"
+              autoCapitalize="characters"
+              style={[styles.input, { flex: 1, marginBottom: 0 }]}
+            />
+            <TouchableOpacity
+              onPress={async () => {
+                if (appliedCoupon) {
+                  setAppliedCoupon('');
+                  setCouponInput('');
+                  setPromoPreview(null);
+                  setError('');
+                  return;
+                }
+                if (!couponInput.trim() || !user) return;
+                setError('');
+                try {
+                  const res = await api.post('/promotions/preview', {
+                    restaurant_id: restaurant.id,
+                    coupon_code: couponInput.trim().toUpperCase(),
+                    items: items.map((x) => ({ menu_item_id: x.menu_item_id, quantity: x.quantity })),
+                  });
+                  setPromoPreview(res.data?.data || null);
+                  setAppliedCoupon(couponInput.trim().toUpperCase());
+                } catch (err) {
+                  setPromoPreview(null);
+                  setAppliedCoupon('');
+                  setError(getApiErrorMessage(err));
+                }
+              }}
+              style={{ backgroundColor: appliedCoupon ? '#dc2626' : '#0f172a', borderRadius: 11, paddingHorizontal: 14, justifyContent: 'center' }}
+            >
+              <Text style={{ color: '#fff', fontSize: 12, fontWeight: '800' }}>{appliedCoupon ? 'Remove' : 'Apply'}</Text>
+            </TouchableOpacity>
+          </View>
+          {promoPreview?.applied_label ? (
+            <Text style={{ fontSize: 11, fontWeight: '700', color: '#059669', marginBottom: 6 }}>
+              Applied: {promoPreview.applied_label}
+            </Text>
+          ) : null}
           <View style={styles.sumRow}>
             <Text style={styles.sumLabel}>{t('subtotal')}</Text>
-            <Text style={styles.sumVal}>{formatPrice(subtotal, currencySymbol)}</Text>
+            <Text style={styles.sumVal}>{formatPrice(promoPreview?.original_subtotal ?? subtotal, currencySymbol)}</Text>
           </View>
           <View style={styles.sumRow}>
             <Text style={styles.sumLabel}>{t('delivery_fee')}</Text>
-            <Text style={styles.sumVal}>{formatPrice(deliveryFee, currencySymbol)}</Text>
+            <Text style={styles.sumVal}>{formatPrice(promoPreview?.effective_delivery_fee ?? deliveryFee, currencySymbol)}</Text>
           </View>
+          {promoPreview?.discount_amount > 0 ? (
+            <View style={styles.sumRow}>
+              <Text style={[styles.sumLabel, { color: '#059669' }]}>Discount</Text>
+              <Text style={[styles.sumVal, { color: '#059669' }]}>- {formatPrice(promoPreview.discount_amount, currencySymbol)}</Text>
+            </View>
+          ) : null}
           <View style={[styles.sumRow, { borderTopWidth: 1, borderTopColor: '#f1f5f9', paddingTop: 8, marginTop: 4 }]}>
             <Text style={styles.totalLabel}>{t('total')}</Text>
-            <Text style={styles.totalVal}>{formatPrice(total, currencySymbol)}</Text>
+            <Text style={styles.totalVal}>{formatPrice(promoPreview?.total_amount ?? total, currencySymbol)}</Text>
           </View>
         </View>
 

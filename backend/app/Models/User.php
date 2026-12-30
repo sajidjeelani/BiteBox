@@ -30,6 +30,8 @@ class User extends Authenticatable
     protected $fillable = [
         'name',
         'email',
+        'referral_code',
+        'referred_by_user_id',
         'phone',
         'role',
         'is_super_admin',

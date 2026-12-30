@@ -7,6 +7,7 @@ import HomeScreen from './HomeScreen';
 import CartScreen from './CartScreen';
 import OrdersScreen from './OrdersScreen';
 import ProfileScreen from './ProfileScreen';
+import ReferralsScreen from './ReferralsScreen';
 
 const Tab = createBottomTabNavigator();
 
@@ -33,6 +34,7 @@ export default function MainTabs() {
             Home: 'restaurant-outline',
             Cart: 'bag-handle-outline',
             Orders: 'receipt-outline',
+            Referrals: 'gift-outline',
             Profile: 'person-outline',
           };
           return <Ionicons name={icons[route.name] || 'ellipse-outline'} size={size} color={color} />;
@@ -49,6 +51,7 @@ export default function MainTabs() {
         }}
       />
       <Tab.Screen name="Orders" component={OrdersScreen} options={{ title: t('orders') }} />
+      <Tab.Screen name="Referrals" component={ReferralsScreen} options={{ title: 'Referrals' }} />
       <Tab.Screen name="Profile" component={ProfileScreen} options={{ title: t('profile') }} />
     </Tab.Navigator>
   );

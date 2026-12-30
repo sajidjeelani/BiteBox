@@ -142,13 +142,26 @@ export default function AdminSubscriptionRequestsPage() {
                       {r.status === 'rejected' && <XCircle className="h-3 w-3" />}
                       {r.status}
                     </span>
+                    {r.request_type && r.request_type !== 'subscribe' && (
+                      <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold uppercase text-indigo-700 border border-indigo-200">
+                        {r.request_type}
+                      </span>
+                    )}
+                    {!r.user_id && !r.restaurant_id && (
+                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-800 border border-amber-300">
+                        Guest — Link Account Before Approve
+                      </span>
+                    )}
                   </div>
                   <p className="mt-1 text-xs text-slate-600">
                     {r.applicant_email} • {r.applicant_phone} • {r.city || 'Sukkur'}
+                    {r.applicant_cnic ? ` • CNIC: ${r.applicant_cnic}` : ''}
                   </p>
                   <p className="mt-1 text-xs font-bold text-orange-600">
                     Requested Plan: {r.package?.name || 'Package'} (
                     {Number(r.package?.price || 0) === 0 ? 'Free' : formatPrice(r.package?.price)})
+                    {r.payment_status ? ` • Payment: ${r.payment_status.toUpperCase()}` : ''}
+                    {r.payment_reference ? ` (${r.payment_reference})` : ''}
                   </p>
                   {r.notes && (
                     <p className="mt-1 rounded-lg bg-slate-50 px-3 py-1.5 text-xs text-slate-700">
@@ -167,11 +180,11 @@ export default function AdminSubscriptionRequestsPage() {
                   <div className="flex gap-2">
                     <button
                       type="button"
-                      disabled={busyId === r.id}
+                      disabled={busyId === r.id || r.status === 'approved'}
                       onClick={() => review(r.id, 'approved')}
-                      className="flex-1 rounded-xl bg-emerald-600 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-60"
+                      className="flex-1 rounded-xl bg-emerald-600 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
                     >
-                      Approve & Activate
+                      {r.status === 'approved' ? 'Already Approved' : 'Approve & Activate'}
                     </button>
                     <button
                       type="button"

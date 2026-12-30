@@ -84,8 +84,15 @@ class VendorMenuController extends BaseVendorController
             return $restaurant;
         }
 
-        // Enforce active package max_menu_items cap for vendors
+        // Enforce active package & max_menu_items cap for vendors
         if (! $request->user()->isAdmin()) {
+            if (! $restaurant->hasActiveSubscription()) {
+                return $this->errorResponse(
+                    'Your subscription has expired or is suspended. Please renew your package to add new menu items.',
+                    ['subscription_expired' => true],
+                    422
+                );
+            }
             $pkg = $restaurant->package;
             if ($pkg && $pkg->max_menu_items !== null) {
                 $currentCount = MenuItem::where('restaurant_id', $restaurant->id)->count();
@@ -209,6 +216,45 @@ class VendorMenuController extends BaseVendorController
         return $this->successResponse(null, 'Food item deleted successfully.');
     }
 
+    public function bulkDiscount(Request $request): JsonResponse
+    {
+        $restaurant = $this->denyUnlessVendorOrAdmin($request);
+        if ($restaurant instanceof JsonResponse) {
+            return $restaurant;
+        }
+
+        $data = $request->validate([
+            'apply_to' => 'required|in:all,selected',
+            'item_ids' => 'nullable|required_if:apply_to,selected|array',
+            'item_ids.*' => 'integer',
+            'discount_type' => 'nullable|in:fixed,percentage',
+            'discount_value' => 'nullable|numeric|min:0',
+            'discount_starts_at' => 'nullable|date',
+            'discount_expires_at' => 'nullable|date|after_or_equal:discount_starts_at',
+            'discount_active' => 'required|boolean',
+        ]);
+
+        $query = MenuItem::where('restaurant_id', $restaurant->id);
+        if ($data['apply_to'] === 'selected') {
+            $query->whereIn('id', $data['item_ids'] ?? []);
+        }
+
+        $count = $query->update([
+            'discount_type' => $data['discount_active'] ? ($data['discount_type'] ?? null) : null,
+            'discount_value' => $data['discount_active'] ? ($data['discount_value'] ?? 0) : null,
+            'discount_starts_at' => $data['discount_active'] ? ($data['discount_starts_at'] ?? null) : null,
+            'discount_expires_at' => $data['discount_active'] ? ($data['discount_expires_at'] ?? null) : null,
+            'discount_active' => $data['discount_active'],
+        ]);
+
+        return $this->successResponse(
+            ['updated_count' => $count],
+            $data['discount_active']
+                ? "Discount applied to {$count} food item(s) and is now live!"
+                : "Discount removed from {$count} food item(s)."
+        );
+    }
+
     private function validateItem(Request $request): array
     {
         return $request->validate([
@@ -217,6 +263,11 @@ class VendorMenuController extends BaseVendorController
             'description' => 'nullable|string|max:1000',
             'price' => 'required|numeric|min:0',
             'discount_price' => 'nullable|numeric|min:0',
+            'discount_type' => 'nullable|in:fixed,percentage',
+            'discount_value' => 'nullable|numeric|min:0',
+            'discount_starts_at' => 'nullable|date',
+            'discount_expires_at' => 'nullable|date|after_or_equal:discount_starts_at',
+            'discount_active' => 'boolean',
             'image_url' => 'nullable|string|max:500',
             'is_available' => 'boolean',
             'is_blocked' => 'boolean',
@@ -269,6 +320,8 @@ class VendorMenuController extends BaseVendorController
 
     private function formatItem(MenuItem $item): array
     {
+        $pricing = app(\App\Services\PromotionService::class)->computeItemPrice($item);
+
         return [
             'id' => $item->id,
             'menu_category_id' => $item->menu_category_id,
@@ -278,6 +331,14 @@ class VendorMenuController extends BaseVendorController
             'description' => $item->description,
             'price' => (float) $item->price,
             'discount_price' => $item->discount_price !== null ? (float) $item->discount_price : null,
+            'discount_type' => $item->discount_type,
+            'discount_value' => $item->discount_value !== null ? (float) $item->discount_value : null,
+            'discount_starts_at' => $item->discount_starts_at?->toIso8601String(),
+            'discount_expires_at' => $item->discount_expires_at?->toIso8601String(),
+            'discount_active' => (bool) $item->discount_active,
+            'effective_price' => $pricing['effective_price'],
+            'discount_percent' => $pricing['discount_percent'],
+            'has_discount' => $pricing['has_discount'],
             'image_url' => $item->image_url,
             'is_available' => (bool) $item->is_available,
             'is_blocked' => (bool) $item->is_blocked,

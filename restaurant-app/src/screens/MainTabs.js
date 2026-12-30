@@ -7,6 +7,7 @@ import OrdersScreen from './OrdersScreen';
 import MenuScreen from './MenuScreen';
 import AdsScreen from './AdsScreen';
 import PaymentsScreen from './PaymentsScreen';
+import ReferralsScreen from './ReferralsScreen';
 import SettingsScreen from './SettingsScreen';
 
 const Tab = createBottomTabNavigator();
@@ -35,6 +36,7 @@ export default function MainTabs() {
             Menu: 'fast-food-outline',
             Ads: 'megaphone-outline',
             Payments: 'qr-code-outline',
+            Referrals: 'gift-outline',
             Settings: 'settings-outline',
           };
           return <Ionicons name={iconMap[route.name] || 'ellipse-outline'} size={size - 2} color={color} />;
@@ -46,6 +48,7 @@ export default function MainTabs() {
       <Tab.Screen name="Menu" component={MenuScreen} options={{ title: t('menu') }} />
       <Tab.Screen name="Ads" component={AdsScreen} options={{ title: t('ads') }} />
       <Tab.Screen name="Payments" component={PaymentsScreen} options={{ title: t('payments_qr') }} />
+      <Tab.Screen name="Referrals" component={ReferralsScreen} options={{ title: 'Referrals' }} />
       <Tab.Screen name="Settings" component={SettingsScreen} options={{ title: t('settings') }} />
     </Tab.Navigator>
   );

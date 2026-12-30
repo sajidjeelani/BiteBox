@@ -23,10 +23,16 @@ class AuthService
             'is_active' => true,
         ]);
 
+        $referralService = app(ReferralService::class);
+        $referralService->ensureUserReferralCode($user);
+        if (! empty($data['referral_code'])) {
+            $referralService->attachUserReferral($user, $data['referral_code'], 'customer');
+        }
+
         $token = $user->createToken('bitebox-web')->plainTextToken;
 
         return [
-            'user' => $user->load('city'),
+            'user' => $user->fresh()->load('city'),
             'token' => $token,
         ];
     }
@@ -50,7 +56,9 @@ class AuthService
             ]);
         }
 
-        $token = $user->createToken($data['device_name'] ?? 'bitebox-web')->plainTextToken;
+        $isWebHeader = strtolower((string) request()->header('X-Client-Platform')) === 'web';
+        $abilities = $isWebHeader ? ['portal:web'] : ['portal:mobile'];
+        $token = $user->createToken($data['device_name'] ?? ($isWebHeader ? 'bitebox-web' : 'bitebox-mobile'), $abilities)->plainTextToken;
 
         return [
             'user' => $user->load('city'),

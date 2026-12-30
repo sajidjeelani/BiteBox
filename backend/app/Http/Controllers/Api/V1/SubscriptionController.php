@@ -45,32 +45,80 @@ class SubscriptionController extends BaseApiController
 
         $data = $request->validate([
             'package_id' => 'required|integer|exists:packages,id',
+            'request_type' => 'nullable|in:subscribe,upgrade,renewal,cancellation',
+            'payment_reference' => 'nullable|string|max:120',
             'applicant_name' => $user ? 'nullable|string|max:120' : 'required|string|max:120',
             'applicant_email' => $user ? 'nullable|email|max:160' : 'required|email|max:160',
             'applicant_phone' => $user ? 'nullable|string|max:40' : 'required|string|max:40',
+            'applicant_cnic' => 'nullable|string|max:30',
             'business_name' => 'nullable|string|max:160',
             'city' => 'nullable|string|max:100',
             'notes' => 'nullable|string|max:1000',
         ]);
 
-        $package = Package::findOrFail($data['package_id']);
+        // M4: Only allow active packages to be requested
+        $package = Package::where('is_active', true)->findOrFail($data['package_id']);
+
+        $requestType = $data['request_type'] ?? 'subscribe';
+        $cnic = isset($data['applicant_cnic']) ? trim((string) $data['applicant_cnic']) : '';
+        if ($package->requires_cnic && $requestType !== 'cancellation') {
+            $digitsOnly = preg_replace('/\D/', '', $cnic);
+            if ($cnic === '' || strlen($digitsOnly) !== 13) {
+                return $this->errorResponse(
+                    "A valid Pakistani CNIC number (13 digits, e.g. 45504-1234567-8) is required to subscribe to the {$package->name} package.",
+                    ['applicant_cnic' => ['A valid 13-digit CNIC number is required.']],
+                    422
+                );
+            }
+        }
+
+        // H3: Prevent duplicate pending requests for the same user/email + package
+        $applicantEmail = trim($data['applicant_email'] ?? $user?->email ?? '');
+        $duplicate = SubscriptionRequest::where('package_id', $package->id)
+            ->where('status', 'pending')
+            ->where(function ($q) use ($user, $applicantEmail) {
+                if ($user) {
+                    $q->where('user_id', $user->id);
+                } elseif ($applicantEmail !== '') {
+                    $q->where('applicant_email', $applicantEmail);
+                }
+            })
+            ->exists();
+
+        if ($duplicate) {
+            return $this->errorResponse(
+                "You already have a pending request for the {$package->name} plan. Please wait for Admin review.",
+                ['duplicate' => true],
+                422
+            );
+        }
+
         $restaurant = null;
         if ($user && $user->role === 'vendor') {
             $restaurant = Restaurant::where('owner_id', $user->id)->first();
         }
+
+        $paymentRef = isset($data['payment_reference']) ? trim((string) $data['payment_reference']) : '';
+        $paymentStatus = (float) $package->price === 0.0
+            ? 'paid'
+            : ($paymentRef !== '' ? 'pending' : 'unpaid');
 
         $subRequest = SubscriptionRequest::create([
             'user_id' => $user?->id,
             'restaurant_id' => $restaurant?->id,
             'package_id' => $package->id,
             'target_type' => $package->target_type,
+            'request_type' => $requestType,
             'applicant_name' => trim($data['applicant_name'] ?? $user?->name ?? 'Applicant'),
-            'applicant_email' => trim($data['applicant_email'] ?? $user?->email ?? ''),
+            'applicant_email' => $applicantEmail,
             'applicant_phone' => trim($data['applicant_phone'] ?? $user?->phone ?? ''),
+            'applicant_cnic' => $cnic !== '' ? $cnic : null,
             'business_name' => $data['business_name'] ?? $restaurant?->name,
             'city' => $data['city'] ?? $user?->city?->name ?? 'Sukkur',
             'notes' => $data['notes'] ?? null,
             'status' => 'pending',
+            'payment_status' => $paymentStatus,
+            'payment_reference' => $paymentRef !== '' ? $paymentRef : null,
         ]);
 
         OrderEmailService::notifySubscriptionRequestSubmitted($subRequest);
@@ -158,6 +206,7 @@ class SubscriptionController extends BaseApiController
             'cod_payout_label' => $p->cod_payout_label,
             'digital_payout_days' => (int) $p->digital_payout_days,
             'is_trial' => (bool) $p->is_trial,
+            'requires_cnic' => (bool) $p->requires_cnic,
             'description' => $p->description,
             'features' => is_array($p->features) ? $p->features : [],
             'sort_order' => (int) $p->sort_order,

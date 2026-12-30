@@ -81,11 +81,16 @@ Route::prefix('v1')->group(function () {
     Route::get('/search', [RestaurantController::class, 'search']);
     Route::get('/restaurants', [RestaurantController::class, 'index']);
     Route::get('/restaurants/{identifier}/direct-payment-options', [RestaurantController::class, 'directPaymentOptions']);
+    Route::get('/restaurants/{identifier}/coupons', [\App\Http\Controllers\Api\V1\PromotionController::class, 'publicRestaurantCoupons']);
     Route::get('/restaurants/{identifier}', [RestaurantController::class, 'show']);
 
     // Public Packages & Subscription Requests (guest or logged-in)
     Route::get('/packages', [SubscriptionController::class, 'packages']);
     Route::post('/subscription-requests', [SubscriptionController::class, 'submitRequest'])->middleware('throttle:10,1');
+
+    // Public Referral Program
+    Route::get('/referrals/info', [\App\Http\Controllers\Api\V1\ReferralController::class, 'publicInfo']);
+    Route::get('/referrals/resolve/{code}', [\App\Http\Controllers\Api\V1\ReferralController::class, 'resolveCode']);
 
     // Public Authentication endpoints (Customers only; restaurants registered via Super Admin only)
     Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:10,1');
@@ -104,6 +109,9 @@ Route::prefix('v1')->group(function () {
         Route::put('/addresses/{address}', [AddressController::class, 'update']);
         Route::delete('/addresses/{address}', [AddressController::class, 'destroy']);
 
+        // Promotions Preview
+        Route::post('/promotions/preview', [\App\Http\Controllers\Api\V1\PromotionController::class, 'preview']);
+
         // Orders (Placement, Tracking, History)
         Route::get('/orders', [OrderController::class, 'index']);
         Route::post('/orders', [OrderController::class, 'store']);
@@ -118,6 +126,9 @@ Route::prefix('v1')->group(function () {
 
         // Payments & COD History
         Route::get('/payments', [PaymentController::class, 'index']);
+
+        // Referral Dashboard (Customer, Restaurant, Rider)
+        Route::get('/referrals/dashboard', [\App\Http\Controllers\Api\V1\ReferralController::class, 'dashboard']);
 
         // My Subscription & Email Notification Preferences (all roles)
         Route::get('/my-subscription', [SubscriptionController::class, 'mySubscription']);
@@ -138,9 +149,17 @@ Route::prefix('v1')->group(function () {
             Route::post('/categories', [VendorMenuController::class, 'storeCategory']);
             Route::delete('/categories/{category}', [VendorMenuController::class, 'destroyCategory']);
             Route::post('/items', [VendorMenuController::class, 'storeItem']);
+            Route::post('/items/bulk-discount', [VendorMenuController::class, 'bulkDiscount']);
             Route::put('/items/{item}', [VendorMenuController::class, 'updateItem']);
             Route::patch('/items/{item}/toggle', [VendorMenuController::class, 'toggleItem']);
             Route::delete('/items/{item}', [VendorMenuController::class, 'destroyItem']);
+
+            Route::get('/coupons', [\App\Http\Controllers\Api\V1\Vendor\VendorCouponController::class, 'index']);
+            Route::post('/coupons', [\App\Http\Controllers\Api\V1\Vendor\VendorCouponController::class, 'store']);
+            Route::put('/coupons/{coupon}', [\App\Http\Controllers\Api\V1\Vendor\VendorCouponController::class, 'update']);
+            Route::patch('/coupons/{coupon}/toggle', [\App\Http\Controllers\Api\V1\Vendor\VendorCouponController::class, 'toggle']);
+            Route::delete('/coupons/{coupon}', [\App\Http\Controllers\Api\V1\Vendor\VendorCouponController::class, 'destroy']);
+            Route::get('/coupons/{coupon}/usages', [\App\Http\Controllers\Api\V1\Vendor\VendorCouponController::class, 'usages']);
 
             Route::get('/orders', [VendorOrderController::class, 'index']);
             Route::get('/orders/{order}', [VendorOrderController::class, 'show']);
@@ -192,6 +211,25 @@ Route::prefix('v1')->group(function () {
             // Advertisements Approval Workflow
             Route::get('/ads', [AdminAdController::class, 'index']);
             Route::patch('/ads/{ad}/review', [AdminAdController::class, 'review']);
+
+            // Coupons & Free Delivery Offers
+            Route::get('/coupons', [\App\Http\Controllers\Api\V1\Admin\AdminCouponController::class, 'index']);
+            Route::post('/coupons', [\App\Http\Controllers\Api\V1\Admin\AdminCouponController::class, 'store']);
+            Route::put('/coupons/{coupon}', [\App\Http\Controllers\Api\V1\Admin\AdminCouponController::class, 'update']);
+            Route::patch('/coupons/{coupon}/toggle', [\App\Http\Controllers\Api\V1\Admin\AdminCouponController::class, 'toggle']);
+            Route::delete('/coupons/{coupon}', [\App\Http\Controllers\Api\V1\Admin\AdminCouponController::class, 'destroy']);
+            Route::get('/coupons/{coupon}/usages', [\App\Http\Controllers\Api\V1\Admin\AdminCouponController::class, 'usages']);
+
+            Route::get('/free-delivery-offers', [\App\Http\Controllers\Api\V1\Admin\AdminFreeDeliveryController::class, 'index']);
+            Route::post('/free-delivery-offers', [\App\Http\Controllers\Api\V1\Admin\AdminFreeDeliveryController::class, 'store']);
+            Route::put('/free-delivery-offers/{offer}', [\App\Http\Controllers\Api\V1\Admin\AdminFreeDeliveryController::class, 'update']);
+            Route::patch('/free-delivery-offers/{offer}/toggle', [\App\Http\Controllers\Api\V1\Admin\AdminFreeDeliveryController::class, 'toggle']);
+            Route::delete('/free-delivery-offers/{offer}', [\App\Http\Controllers\Api\V1\Admin\AdminFreeDeliveryController::class, 'destroy']);
+
+            // Referral Program Management (Super Admin)
+            Route::get('/referrals', [\App\Http\Controllers\Api\V1\Admin\AdminReferralController::class, 'index']);
+            Route::put('/referrals/settings', [\App\Http\Controllers\Api\V1\Admin\AdminReferralController::class, 'updateSettings']);
+            Route::patch('/referrals/{referral}/review', [\App\Http\Controllers\Api\V1\Admin\AdminReferralController::class, 'review']);
 
             // Global Settings (Business Setup + Open/Close Orders + Branding Upload + Cities)
             Route::get('/cities', [\App\Http\Controllers\Api\V1\Admin\AdminCityController::class, 'index']);

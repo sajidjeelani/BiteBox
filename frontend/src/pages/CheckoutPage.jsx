@@ -171,6 +171,11 @@ export default function CheckoutPage({ location }) {
   const [paymentReference, setPaymentReference] = useState('');
   const [directOptions, setDirectOptions] = useState({ restaurant: null, drivers: [] });
   const [zoomQr, setZoomQr] = useState(null);
+  const [couponInput, setCouponInput] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState('');
+  const [promoPreview, setPromoPreview] = useState(null);
+  const [couponError, setCouponError] = useState('');
+  const [checkingCoupon, setCheckingCoupon] = useState(false);
 
   useEffect(() => {
     if (!cart?.restaurant?.id) return;
@@ -270,6 +275,7 @@ export default function CheckoutPage({ location }) {
       payment_target_driver_id:
         paymentMethod !== 'cod' && paymentTarget === 'driver' ? paymentTargetDriverId : null,
       payment_reference: paymentMethod !== 'cod' ? (paymentReference.trim() || null) : null,
+      coupon_code: appliedCoupon || null,
       customer_notes: customerNotes.trim() || null,
       items: cart.items.map((item) => ({
         menu_item_id: item.menu_item_id,
@@ -585,18 +591,94 @@ export default function CheckoutPage({ location }) {
               ))}
             </ul>
 
+            <div className="mt-4 border-t border-slate-200 pt-3">
+              <label className="mb-1.5 block text-xs font-bold text-slate-700">Coupon Code</label>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={couponInput}
+                  onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                  placeholder="Enter code (e.g. SAVE15)"
+                  className="flex-1 rounded-xl border border-slate-200 px-3 py-2 font-mono text-xs uppercase outline-none focus:border-orange-500"
+                />
+                {appliedCoupon ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAppliedCoupon('');
+                      setCouponInput('');
+                      setPromoPreview(null);
+                      setCouponError('');
+                    }}
+                    className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-bold text-red-600"
+                  >
+                    Remove
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={checkingCoupon || !couponInput.trim()}
+                    onClick={async () => {
+                      setCheckingCoupon(true);
+                      setCouponError('');
+                      try {
+                        const res = await api.post('/promotions/preview', {
+                          restaurant_id: cart.restaurant.id,
+                          coupon_code: couponInput.trim().toUpperCase(),
+                          items: cart.items.map((it) => ({
+                            menu_item_id: it.menu_item_id,
+                            quantity: it.quantity,
+                          })),
+                        });
+                        setPromoPreview(res.data?.data || null);
+                        setAppliedCoupon(couponInput.trim().toUpperCase());
+                      } catch (err) {
+                        setPromoPreview(null);
+                        setAppliedCoupon('');
+                        setCouponError(getApiErrorMessage(err));
+                      } finally {
+                        setCheckingCoupon(false);
+                      }
+                    }}
+                    className="rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50"
+                  >
+                    {checkingCoupon ? '...' : 'Apply'}
+                  </button>
+                )}
+              </div>
+              {couponError && <p className="mt-1 text-[11px] font-semibold text-red-600">{couponError}</p>}
+              {promoPreview?.note && <p className="mt-1 text-[11px] font-medium text-amber-700">{promoPreview.note}</p>}
+              {promoPreview?.applied_label && !couponError && (
+                <p className="mt-1 text-[11px] font-bold text-emerald-700">
+                  Applied: {promoPreview.applied_label}
+                </p>
+              )}
+            </div>
+
             <div className="mt-4 space-y-2 border-t border-slate-200 pt-3 text-sm">
               <div className="flex justify-between text-slate-600">
                 <span>{t('subtotal')}</span>
-                <span>Rs. {subtotal.toLocaleString()}</span>
+                <span>Rs. {(promoPreview?.original_subtotal ?? subtotal).toLocaleString()}</span>
               </div>
               <div className="flex justify-between text-slate-600">
                 <span>{t('delivery_fee')}</span>
-                <span>Rs. {deliveryFee.toLocaleString()}</span>
+                <span>Rs. {(promoPreview?.effective_delivery_fee ?? deliveryFee).toLocaleString()}</span>
               </div>
+              {promoPreview?.discount_amount > 0 && (
+                <div className="flex justify-between font-semibold text-emerald-600">
+                  <span>Discount ({promoPreview.applied_label})</span>
+                  <span>- Rs. {Number(promoPreview.discount_amount).toLocaleString()}</span>
+                </div>
+              )}
+              {promoPreview?.delivery_discount_amount > 0 && (
+                <div className="flex justify-between font-semibold text-emerald-600">
+                  <span>Free Delivery</span>
+                  <span>- Rs. {Number(promoPreview.delivery_discount_amount).toLocaleString()}</span>
+                </div>
+              )}
               <div className="flex justify-between border-t border-slate-200 pt-2 text-base font-extrabold text-slate-900">
                 <span>{t('total_payable_cod')}</span>
-                <span>Rs. {total.toLocaleString()}</span>
+                <span>Rs. {(promoPreview?.total_amount ?? total).toLocaleString()}</span>
               </div>
             </div>
 

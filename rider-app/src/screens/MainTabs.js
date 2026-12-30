@@ -5,6 +5,7 @@ import { useLanguage } from '../context/LanguageContext';
 import DashboardScreen from './DashboardScreen';
 import OrdersScreen from './OrdersScreen';
 import PaymentsScreen from './PaymentsScreen';
+import ReferralsScreen from './ReferralsScreen';
 import ProfileScreen from './ProfileScreen';
 
 const Tab = createBottomTabNavigator();
@@ -40,6 +41,7 @@ export default function MainTabs() {
             Active: 'bicycle-outline',
             History: 'time-outline',
             Payments: 'qr-code-outline',
+            Referrals: 'gift-outline',
             Profile: 'person-circle-outline',
           };
           return <Ionicons name={iconMap[route.name] || 'ellipse-outline'} size={size} color={color} />;
@@ -50,6 +52,7 @@ export default function MainTabs() {
       <Tab.Screen name="Active" component={ActiveOrdersTab} options={{ title: t('active') }} />
       <Tab.Screen name="History" component={HistoryOrdersTab} options={{ title: t('history') }} />
       <Tab.Screen name="Payments" component={PaymentsScreen} options={{ title: t('payments_qr') }} />
+      <Tab.Screen name="Referrals" component={ReferralsScreen} options={{ title: 'Referrals' }} />
       <Tab.Screen name="Profile" component={ProfileScreen} options={{ title: t('profile') }} />
     </Tab.Navigator>
   );

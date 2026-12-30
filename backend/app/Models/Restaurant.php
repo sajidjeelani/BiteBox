@@ -17,6 +17,8 @@ class Restaurant extends Model
         'city_id',
         'name',
         'slug',
+        'referral_code',
+        'referred_by_restaurant_id',
         'description',
         'cuisine_type',
         'phone',
@@ -69,7 +71,22 @@ class Restaurant extends Model
             'allow_direct_payment' => 'boolean',
             'is_active' => 'boolean',
             'blocked_at' => 'datetime',
+            'subscription_ends_at' => 'date',
         ];
+    }
+
+    public function isSubscriptionExpired(): bool
+    {
+        return $this->subscription_ends_at !== null
+            && $this->subscription_ends_at->lt(today());
+    }
+
+    public function hasActiveSubscription(): bool
+    {
+        if (in_array($this->subscription_status, ['suspended', 'expired', 'cancelled'], true)) {
+            return false;
+        }
+        return ! $this->isSubscriptionExpired();
     }
 
     public function owner(): BelongsTo

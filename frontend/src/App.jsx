@@ -57,6 +57,15 @@ import PackagesPage from './pages/PackagesPage';
 import AdminSubscriptionRequestsPage from './pages/admin/AdminSubscriptionRequestsPage';
 import WebPortalLockedPage from './pages/WebPortalLockedPage';
 import AdminCitiesPage from './pages/admin/AdminCitiesPage';
+import AdminCouponsPage from './pages/admin/AdminCouponsPage';
+import AdminFreeDeliveryPage from './pages/admin/AdminFreeDeliveryPage';
+import AdminReferralsPage from './pages/admin/AdminReferralsPage';
+import VendorCouponsPage from './pages/vendor/VendorCouponsPage';
+import VendorReferralsPage from './pages/vendor/VendorReferralsPage';
+import DriverReferralsPage from './pages/driver/DriverReferralsPage';
+import ReferralProgramPage from './pages/ReferralProgramPage';
+import ReferralRedirectPage from './pages/ReferralRedirectPage';
+import CustomerReferralsPage from './pages/CustomerReferralsPage';
 import CityUnavailablePage from './pages/CityUnavailablePage';
 
 function CustomerLayout({ location, globalSearch, setGlobalSearch, children }) {
@@ -187,6 +196,9 @@ function AppShell() {
         <Route path="packages" element={<AdminPackagesPage />} />
         <Route path="subscription-requests" element={<AdminSubscriptionRequestsPage />} />
         <Route path="ads" element={<AdminAdsPage />} />
+        <Route path="coupons" element={<AdminCouponsPage />} />
+        <Route path="free-delivery" element={<AdminFreeDeliveryPage />} />
+        <Route path="referrals" element={<AdminReferralsPage />} />
         <Route path="drivers" element={<AdminDriversPage />} />
         <Route path="drivers/requests" element={<AdminDriverRequestsPage />} />
         <Route path="drivers/change-requests" element={<AdminDriverChangeRequestsPage />} />
@@ -208,6 +220,8 @@ function AppShell() {
         <Route path="orders" element={<VendorOrdersPage />} />
         <Route path="orders/:id" element={<VendorOrderDetailPage />} />
         <Route path="menu" element={<VendorMenuPage />} />
+        <Route path="coupons" element={<VendorCouponsPage />} />
+        <Route path="referrals" element={<VendorReferralsPage />} />
         <Route path="ads" element={<VendorAdsPage />} />
         <Route path="payments" element={<VendorPaymentsPage />} />
         <Route path="reports" element={<VendorReportsPage />} />
@@ -222,6 +236,7 @@ function AppShell() {
         <Route path="reviews" element={<DriverReviewsPage />} />
         <Route path="payments" element={<DriverPaymentsPage />} />
         <Route path="reports" element={<DriverReportsPage />} />
+        <Route path="referrals" element={<DriverReferralsPage />} />
         <Route path="profile" element={<DriverProfilePage />} />
       </Route>
 
@@ -283,6 +298,30 @@ function AppShell() {
         element={
           <CustomerLayout location={location} globalSearch={globalSearch} setGlobalSearch={setGlobalSearch}>
             <PackagesPage />
+          </CustomerLayout>
+        }
+      />
+      <Route
+        path="/referral-program"
+        element={
+          <CustomerLayout location={location} globalSearch={globalSearch} setGlobalSearch={setGlobalSearch}>
+            <ReferralProgramPage />
+          </CustomerLayout>
+        }
+      />
+      <Route
+        path="/referrals"
+        element={
+          <CustomerLayout location={location} globalSearch={globalSearch} setGlobalSearch={setGlobalSearch}>
+            <CustomerReferralsPage />
+          </CustomerLayout>
+        }
+      />
+      <Route
+        path="/ref/:code"
+        element={
+          <CustomerLayout location={location} globalSearch={globalSearch} setGlobalSearch={setGlobalSearch}>
+            <ReferralRedirectPage />
           </CustomerLayout>
         }
       />

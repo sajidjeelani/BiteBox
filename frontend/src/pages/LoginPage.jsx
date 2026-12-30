@@ -11,12 +11,23 @@ export default function LoginPage({ location }) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const redirect = searchParams.get('redirect') || '/';
+  const refFromUrl = searchParams.get('ref') || '';
+  const storedRef = (() => {
+    try {
+      return localStorage.getItem('bitebox_referral_code') || '';
+    } catch {
+      return '';
+    }
+  })();
 
-  const [mode, setMode] = useState('login');
+  const [mode, setMode] = useState(
+    searchParams.get('mode') === 'register' || refFromUrl ? 'register' : 'login'
+  );
   const [form, setForm] = useState({
     name: '',
     email: '',
     phone: '',
+    referral_code: (refFromUrl || storedRef).toUpperCase(),
     password: '',
     password_confirmation: '',
   });
@@ -35,10 +46,15 @@ export default function LoginPage({ location }) {
           name: form.name,
           email: form.email,
           phone: form.phone || null,
+          referral_code: form.referral_code?.trim().toUpperCase() || null,
           city_id: location.selectedCity?.id || null,
           password: form.password,
           password_confirmation: form.password_confirmation,
         });
+        try {
+          localStorage.removeItem('bitebox_referral_code');
+          localStorage.removeItem('bitebox_referral_type');
+        } catch {}
       }
       navigate(redirect);
     } catch (err) {
@@ -140,15 +156,24 @@ export default function LoginPage({ location }) {
           />
 
           {mode === 'register' && (
-            <input
-              type="password"
-              required
-              minLength={8}
-              placeholder={t('confirm_password')}
-              value={form.password_confirmation}
-              onChange={(e) => setForm({ ...form, password_confirmation: e.target.value })}
-              className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:border-orange-500"
-            />
+            <>
+              <input
+                type="password"
+                required
+                minLength={8}
+                placeholder={t('confirm_password')}
+                value={form.password_confirmation}
+                onChange={(e) => setForm({ ...form, password_confirmation: e.target.value })}
+                className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:border-orange-500"
+              />
+              <input
+                type="text"
+                placeholder="Referral Code (optional)"
+                value={form.referral_code}
+                onChange={(e) => setForm({ ...form, referral_code: e.target.value.toUpperCase() })}
+                className="w-full rounded-xl border border-dashed border-orange-300 bg-orange-50/40 px-4 py-2.5 font-mono text-sm uppercase outline-none focus:border-orange-500"
+              />
+            </>
           )}
 
           <button

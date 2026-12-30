@@ -15,6 +15,7 @@ import {
   BellRing,
   ShieldAlert,
   Flag,
+  Gift,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useSettings } from '../../context/SettingsContext';
@@ -37,6 +38,7 @@ const NAV_ITEMS = [
   { to: '/driver/reviews', labelKey: 'my_reviews', icon: Star },
   { to: '/driver/payments', labelKey: 'payments_qr', icon: CreditCard },
   { to: '/driver/reports', labelKey: 'reports_complaints', icon: Flag },
+  { to: '/driver/referrals', labelKey: 'referral_program', icon: Gift },
   { to: '/driver/profile', labelKey: 'profile_package', icon: UserCheck },
 ];
 

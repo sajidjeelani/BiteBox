@@ -23,6 +23,8 @@ class StoreOrderRequest extends BaseApiFormRequest
             'payment_target' => ['nullable', 'in:restaurant,driver'],
             'payment_target_driver_id' => ['nullable', 'integer', 'exists:users,id'],
             'payment_reference' => ['nullable', 'string', 'max:120'],
+            'coupon_code' => ['nullable', 'string', 'max:50'],
+            'distance_km' => ['nullable', 'numeric', 'min:0'],
             'customer_notes' => ['nullable', 'string', 'max:500'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.menu_item_id' => ['required', 'integer', 'exists:menu_items,id'],

@@ -30,6 +30,7 @@ export default function RestaurantScreen({ route, navigation }) {
   const [specialNote, setSpecialNote] = useState('');
   const [notice, setNotice] = useState('');
   const [reportOpen, setReportOpen] = useState(false);
+  const [coupons, setCoupons] = useState([]);
 
   const load = useCallback(async () => {
     try {
@@ -37,6 +38,12 @@ export default function RestaurantScreen({ route, navigation }) {
       setRest(res.data?.data || preview || null);
     } catch {
       // keep preview
+    }
+    try {
+      const cRes = await api.get(`/restaurants/${identifier}/coupons`);
+      setCoupons(Array.isArray(cRes.data?.data) ? cRes.data.data : []);
+    } catch {
+      setCoupons([]);
     }
   }, [identifier, preview]);
 
@@ -157,6 +164,19 @@ export default function RestaurantScreen({ route, navigation }) {
             </View>
           </View>
         </View>
+
+        {coupons.length > 0 ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: 8, gap: 8 }}>
+            {coupons.map((c) => (
+              <View key={c.id} style={{ backgroundColor: '#fff7ed', borderWidth: 1, borderColor: '#fdba74', borderStyle: 'dashed', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 }}>
+                <Text style={{ fontSize: 12, fontWeight: '900', color: '#0f172a' }}>
+                  {c.code} • {c.discount_type === 'percentage' ? `${Number(c.discount_value)}% OFF` : c.discount_type === 'free_delivery' ? 'FREE DELIVERY' : `Rs. ${Number(c.discount_value)} OFF`}
+                </Text>
+                <Text style={{ fontSize: 10, color: '#64748b', marginTop: 2 }}>{c.title} • Min Rs. {Number(c.min_order_amount || 0)}</Text>
+              </View>
+            ))}
+          </ScrollView>
+        ) : null}
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.catRow}>
           <TouchableOpacity

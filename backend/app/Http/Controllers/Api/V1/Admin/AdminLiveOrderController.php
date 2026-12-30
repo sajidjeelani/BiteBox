@@ -146,6 +146,7 @@ class AdminLiveOrderController extends BaseAdminController
         }
         if ($data['status'] === 'cancelled' && ! $order->cancelled_at) {
             $updates['cancelled_at'] = now();
+            app(\App\Services\PromotionService::class)->releaseCouponUsage($order);
         }
 
         $order->update($updates);
@@ -157,7 +158,11 @@ class AdminLiveOrderController extends BaseAdminController
             'note' => $data['note'] ?? 'Status updated by Super Admin',
         ]);
 
-        \App\Services\OrderEmailService::notifyOrderEvent($order->fresh(), $data['status']);
+        $freshOrder = $order->fresh();
+        \App\Services\OrderEmailService::notifyOrderEvent($freshOrder, $data['status']);
+        if ($data['status'] === 'delivered') {
+            app(\App\Services\ReferralService::class)->handleOrderDelivered($freshOrder);
+        }
 
         return $this->show($request, $order);
     }
@@ -180,6 +185,13 @@ class AdminLiveOrderController extends BaseAdminController
             $driverProfile = \App\Models\DriverProfile::with('package')
                 ->where('user_id', $data['rider_id'])
                 ->first();
+            if ($driverProfile && $driverProfile->isSubscriptionExpired()) {
+                return $this->errorResponse(
+                    "This rider's subscription has expired. Please renew their package or assign another rider.",
+                    ['subscription_expired' => true],
+                    422
+                );
+            }
             $pkg = $driverProfile?->package;
             if ($pkg && $pkg->max_orders !== null) {
                 $monthlyRiderOrders = Order::where('rider_id', $data['rider_id'])

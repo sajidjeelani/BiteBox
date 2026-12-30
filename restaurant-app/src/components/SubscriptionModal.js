@@ -15,6 +15,7 @@ export default function SubscriptionModal({ visible, onClose, targetType = 'rest
   const [packages, setPackages] = useState([]);
   const [mySub, setMySub] = useState(null);
   const [notes, setNotes] = useState('');
+  const [cnic, setCnic] = useState('');
   const [busyId, setBusyId] = useState(null);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
@@ -41,15 +42,24 @@ export default function SubscriptionModal({ visible, onClose, targetType = 'rest
   }, [visible, load]);
 
   const subscribe = async (pkg) => {
+    if (pkg.requires_cnic) {
+      const digits = cnic.replace(/\D/g, '');
+      if (digits.length !== 13) {
+        setError(`Enter a valid 13-digit CNIC number (e.g. 45504-1234567-8) to subscribe to ${pkg.name}.`);
+        return;
+      }
+    }
     setBusyId(pkg.id);
     setError('');
     setNotice('');
     try {
       await api.post('/subscription-requests', {
         package_id: pkg.id,
+        applicant_cnic: pkg.requires_cnic ? cnic.trim() : undefined,
         notes: notes.trim() || undefined,
       });
       setNotes('');
+      setCnic('');
       setNotice(`Request for ${pkg.name} sent to Admin for review.`);
       load();
     } catch (err) {
@@ -136,7 +146,22 @@ export default function SubscriptionModal({ visible, onClose, targetType = 'rest
                         • {pkg.max_menu_items == null ? 'Unlimited Menu Items' : `${pkg.max_menu_items} Menu Items`}
                       </Text>
                     ) : null}
+                    {pkg.requires_cnic ? (
+                      <Text style={[styles.feat, { color: '#be123c', fontWeight: '700' }]}>
+                        • Valid CNIC card required to subscribe
+                      </Text>
+                    ) : null}
                   </View>
+
+                  {pkg.requires_cnic ? (
+                    <TextInput
+                      value={cnic}
+                      onChangeText={setCnic}
+                      placeholder="Valid CNIC (e.g. 45504-1234567-8)"
+                      keyboardType="number-pad"
+                      style={[styles.input, { marginTop: 8, marginBottom: 0, borderColor: '#fda4af' }]}
+                    />
+                  ) : null}
 
                   <TouchableOpacity
                     disabled={isCurrent || busyId === pkg.id}

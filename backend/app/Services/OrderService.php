@@ -18,7 +18,7 @@ class OrderService
 {
     public function placeCodOrder(User $customer, array $data): Order
     {
-        return DB::transaction(function () use ($customer, $data) {
+        $createdOrder = DB::transaction(function () use ($customer, $data) {
             $restaurant = Restaurant::with(['city', 'primaryBranch', 'package'])
                 ->where('id', $data['restaurant_id'])
                 ->where('is_active', true)
@@ -27,6 +27,12 @@ class OrderService
             if (! $restaurant->is_open) {
                 throw ValidationException::withMessages([
                     'restaurant_id' => ['This restaurant is currently closed and not accepting orders.'],
+                ]);
+            }
+
+            if (! $restaurant->hasActiveSubscription()) {
+                throw ValidationException::withMessages([
+                    'restaurant_id' => ["{$restaurant->name}'s subscription is currently expired or suspended and cannot accept new orders."],
                 ]);
             }
 
@@ -48,7 +54,9 @@ class OrderService
             $addressSnapshot = $this->resolveAddress($customer, $restaurant->city_id, $data);
 
             $subtotal = 0.0;
+            $itemDiscountSavings = 0.0;
             $preparedItems = [];
+            $promoService = app(PromotionService::class);
 
             foreach ($data['items'] as $entry) {
                 $menuItem = MenuItem::with(['optionGroups.options'])
@@ -90,8 +98,10 @@ class OrderService
                 }
 
                 $qty = (int) $entry['quantity'];
-                $basePrice = (float) ($menuItem->discount_price ?? $menuItem->price);
-                $unitPrice = round($basePrice + $optionsDelta, 2);
+                $pricing = $promoService->computeItemPrice($menuItem);
+                $baseOriginal = $pricing['original_price'];
+                $itemDiscountSavings += $pricing['savings'] * $qty;
+                $unitPrice = round($baseOriginal + $optionsDelta, 2);
                 $lineTotal = round($unitPrice * $qty, 2);
                 $subtotal += $lineTotal;
 
@@ -116,9 +126,23 @@ class OrderService
             }
 
             $deliveryFee = (float) ($restaurant->delivery_fee ?? $restaurant->city?->default_delivery_fee ?? 80.00);
-            $discountAmount = 0.00;
+            $promo = $promoService->evaluateBestPromotion(
+                customer: $customer,
+                restaurant: $restaurant,
+                originalSubtotal: round($subtotal, 2),
+                itemDiscountSavings: round($itemDiscountSavings, 2),
+                deliveryFee: $deliveryFee,
+                couponCode: $data['coupon_code'] ?? null,
+                distanceKm: isset($data['distance_km']) ? (float) $data['distance_km'] : null,
+                deliveryZone: $addressSnapshot['area'] ?? null,
+                lockCoupon: true
+            );
+
+            $discountAmount = (float) $promo['discount_amount'];
+            $deliveryDiscount = (float) $promo['delivery_discount_amount'];
+            $effectiveDeliveryFee = max(0, round($deliveryFee - $deliveryDiscount, 2));
             $taxAmount = 0.00;
-            $totalAmount = round($subtotal + $deliveryFee - $discountAmount + $taxAmount, 2);
+            $totalAmount = max(0, round($subtotal + $effectiveDeliveryFee - $discountAmount + $taxAmount, 2));
 
             $orderNumber = $this->generateOrderNumber();
 
@@ -137,8 +161,17 @@ class OrderService
                 'delivery_latitude' => $addressSnapshot['latitude'],
                 'delivery_longitude' => $addressSnapshot['longitude'],
                 'subtotal' => $subtotal,
-                'delivery_fee' => $deliveryFee,
+                'delivery_fee' => $effectiveDeliveryFee,
+                'delivery_mode' => $restaurant->delivery_mode ?? 'bitebox_delivery',
                 'discount_amount' => $discountAmount,
+                'applied_coupon_id' => $promo['coupon']?->id,
+                'applied_coupon_code' => $promo['coupon']?->code,
+                'applied_free_delivery_offer_id' => $promo['free_delivery_offer']?->id,
+                'applied_promotion_type' => $promo['applied_promotion_type'],
+                'platform_discount_amount' => $promo['platform_discount_amount'],
+                'restaurant_discount_amount' => $promo['restaurant_discount_amount'],
+                'delivery_discount_amount' => $deliveryDiscount,
+                'delivery_cost_covered_by' => $promo['delivery_cost_covered_by'],
                 'tax_amount' => $taxAmount,
                 'total_amount' => $totalAmount,
                 'payment_method' => $data['payment_method'] ?? 'cod',
@@ -147,6 +180,41 @@ class OrderService
                 'customer_notes' => $data['customer_notes'] ?? null,
                 'placed_at' => now(),
             ]);
+
+            if ($promo['coupon']) {
+                \App\Models\CouponUsage::create([
+                    'coupon_id' => $promo['coupon']->id,
+                    'user_id' => $customer->id,
+                    'order_id' => $order->id,
+                    'restaurant_id' => $restaurant->id,
+                    'discount_amount' => $discountAmount + $deliveryDiscount,
+                    'delivery_discount_amount' => $deliveryDiscount,
+                    'funding_source' => $promo['coupon']->funding_source,
+                    'status' => 'applied',
+                ]);
+                $promo['coupon']->increment('used_count');
+            }
+            if ($promo['free_delivery_offer']) {
+                $promo['free_delivery_offer']->increment('used_count');
+            }
+            if (! empty($promo['referral_reward'])) {
+                $lockedRef = \App\Models\Referral::where('id', $promo['referral_reward']->id)
+                    ->where('reward_status', 'available')
+                    ->lockForUpdate()
+                    ->first();
+                if ($lockedRef) {
+                    $lockedRef->update([
+                        'reward_status' => 'used',
+                        'reward_applied_order_id' => $order->id,
+                        'reward_used_at' => now(),
+                    ]);
+                    app(ReferralService::class)->log($lockedRef->id, $customer->id, 'reward_used', [
+                        'order_id' => $order->id,
+                        'order_number' => $order->order_number,
+                        'discount_amount' => $discountAmount,
+                    ]);
+                }
+            }
 
             foreach ($preparedItems as $itemData) {
                 OrderItem::create(array_merge($itemData, [
@@ -186,7 +254,7 @@ class OrderService
                 ],
             ]);
 
-            $createdOrder = $order->load([
+            return $order->load([
                 'restaurant.primaryBranch',
                 'branch',
                 'rider:id,name,current_latitude,current_longitude,location_updated_at',
@@ -195,11 +263,12 @@ class OrderService
                 'statusLogs',
                 'payment',
             ]);
-
-            \App\Services\OrderEmailService::notifyOrderEvent($createdOrder, 'new_order');
-
-            return $createdOrder;
         });
+
+        // M1: Send email notification AFTER the database transaction commits
+        \App\Services\OrderEmailService::notifyOrderEvent($createdOrder, 'new_order');
+
+        return $createdOrder;
     }
 
     public function getCustomerOrders(User $customer, ?string $scope = null): Collection

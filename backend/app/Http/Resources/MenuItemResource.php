@@ -9,6 +9,8 @@ class MenuItemResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
+        $pricing = app(\App\Services\PromotionService::class)->computeItemPrice($this->resource);
+
         return [
             'id' => $this->id,
             'restaurant_id' => $this->restaurant_id,
@@ -16,9 +18,11 @@ class MenuItemResource extends JsonResource
             'name' => $this->name,
             'slug' => $this->slug,
             'description' => $this->description,
-            'price' => (float) $this->price,
-            'discount_price' => $this->discount_price !== null ? (float) $this->discount_price : null,
-            'effective_price' => (float) ($this->discount_price ?? $this->price),
+            'price' => $pricing['original_price'],
+            'discount_price' => $pricing['has_discount'] ? $pricing['effective_price'] : null,
+            'effective_price' => $pricing['effective_price'],
+            'discount_percent' => $pricing['discount_percent'],
+            'has_discount' => $pricing['has_discount'],
             'image_url' => $this->image_url,
             'is_available' => (bool) $this->is_available,
             'is_featured' => (bool) $this->is_featured,

@@ -79,7 +79,7 @@ class DriverPanelController extends BaseApiController
         }
 
         $user = $request->user()->load('city:id,name');
-        $profile = DriverProfile::with('package:id,name,slug,price,duration_days,commission_rate,max_limit,description,features')
+        $profile = DriverProfile::with('package:id,name,slug,price,duration_days,commission_rate,max_limit,max_orders,max_menu_items,web_portal_access,order_notifications,cod_payout_label,digital_payout_days,is_trial,requires_cnic,description,features')
             ->where('user_id', $user->id)
             ->first();
 
@@ -313,7 +313,11 @@ class DriverPanelController extends BaseApiController
         $order->update($updates);
 
         if (isset($updates['status'])) {
-            \App\Services\OrderEmailService::notifyOrderEvent($order->fresh(), $updates['status']);
+            $freshOrder = $order->fresh();
+            \App\Services\OrderEmailService::notifyOrderEvent($freshOrder, $updates['status']);
+            if ($updates['status'] === 'delivered') {
+                app(\App\Services\ReferralService::class)->handleOrderDelivered($freshOrder);
+            }
         }
 
         $cashInHand = null;

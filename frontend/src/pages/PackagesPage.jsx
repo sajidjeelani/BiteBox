@@ -23,6 +23,7 @@ export default function PackagesPage() {
     applicant_name: '',
     applicant_email: '',
     applicant_phone: '',
+    applicant_cnic: '',
     business_name: '',
     city: 'Sukkur',
     notes: '',
@@ -68,6 +69,9 @@ export default function PackagesPage() {
       applicant_name: user?.name || '',
       applicant_email: user?.email || '',
       applicant_phone: user?.phone || '',
+      applicant_cnic: '',
+      payment_reference: '',
+      request_type: mySub?.active_package?.id === pkg.id ? 'renewal' : 'subscribe',
       business_name: '',
       city: user?.city?.name || 'Sukkur',
       notes: '',
@@ -154,6 +158,13 @@ export default function PackagesPage() {
             <span className="font-bold text-orange-700">
               Orders this month: {mySub.usage?.orders_this_month ?? 0}
               {mySub.active_package.max_orders != null ? ` / ${mySub.active_package.max_orders}` : ' (Unlimited)'}
+              {mySub.active_package.target_type === 'restaurant'
+                ? ` • Menu items: ${mySub.usage?.menu_items_count ?? 0}${
+                    mySub.active_package.max_menu_items != null
+                      ? ` / ${mySub.active_package.max_menu_items}`
+                      : ' (Unlimited)'
+                  }`
+                : ''}
             </span>
           </div>
         </div>
@@ -251,6 +262,12 @@ export default function PackagesPage() {
                       </span>
                     </li>
                   )}
+                  {pkg.requires_cnic && (
+                    <li className="flex items-start gap-2 font-bold text-rose-600">
+                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-rose-500" />
+                      <span>Valid CNIC required to subscribe</span>
+                    </li>
+                  )}
                 </ul>
 
                 <button
@@ -301,6 +318,24 @@ export default function PackagesPage() {
             {error && (
               <div className="mt-3 rounded-xl bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700">
                 {error}
+              </div>
+            )}
+
+            {selectedPkg.requires_cnic && (
+              <div className="mt-4 text-xs">
+                <label className="mb-1 block font-bold text-rose-700">
+                  Valid CNIC Number * (Required for {selectedPkg.name})
+                </label>
+                <input
+                  required
+                  value={form.applicant_cnic}
+                  onChange={(e) => setForm({ ...form, applicant_cnic: e.target.value })}
+                  placeholder="e.g. 45504-1234567-8"
+                  className="w-full rounded-xl border border-rose-300 bg-rose-50/40 px-3 py-2 outline-none focus:border-rose-500"
+                />
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Admin will verify this 13-digit Pakistani CNIC before activating your plan.
+                </p>
               </div>
             )}
 

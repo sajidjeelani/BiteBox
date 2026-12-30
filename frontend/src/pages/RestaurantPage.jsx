@@ -10,6 +10,7 @@ import {
   Utensils,
   MapPin,
   Flag,
+  Tag,
 } from 'lucide-react';
 import api from '../services/api';
 import { useCart } from '../context/CartContext';
@@ -47,6 +48,7 @@ export default function RestaurantPage() {
   const [activeCategory, setActiveCategory] = useState(null);
   const [bannerError, setBannerError] = useState(false);
   const [selectedItem, setSelectedItem] = useState(null);
+  const [coupons, setCoupons] = useState([]);
 
   useEffect(() => {
     setLoading(true);
@@ -63,6 +65,11 @@ export default function RestaurantPage() {
       })
       .catch(() => setError('Restaurant not found.'))
       .finally(() => setLoading(false));
+
+    api
+      .get(`/restaurants/${slug}/coupons`)
+      .then((res) => setCoupons(Array.isArray(res.data?.data) ? res.data.data : []))
+      .catch(() => setCoupons([]));
   }, [slug]);
 
   if (loading) {
@@ -227,6 +234,25 @@ export default function RestaurantPage() {
         </div>
       </div>
 
+      {coupons.length > 0 && (
+        <div className="mt-5 flex gap-3 overflow-x-auto pb-1">
+          {coupons.map((c) => (
+            <div key={c.id} className="flex shrink-0 items-center gap-3 rounded-2xl border border-dashed border-orange-300 bg-orange-50 px-4 py-2.5">
+              <Tag className="h-4 w-4 text-orange-600" />
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-xs font-extrabold text-slate-900">{c.code}</span>
+                  <span className="rounded-full bg-orange-500 px-2 py-0.5 text-[10px] font-bold text-white">
+                    {c.discount_type === 'percentage' ? `${Number(c.discount_value)}% OFF` : c.discount_type === 'free_delivery' ? 'FREE DELIVERY' : `Rs. ${Number(c.discount_value)} OFF`}
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-600">{c.title} • Min Rs. {Number(c.min_order_amount || 0).toLocaleString()}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
       {/* Category Jump Bar */}
       <div className="no-scrollbar sticky top-[61px] z-20 mt-6 flex gap-2 overflow-x-auto bg-slate-50/95 py-2 backdrop-blur">
         {(restaurant.menu_categories || []).map((cat) => (
@@ -273,9 +299,16 @@ export default function RestaurantPage() {
                           {hasOptions ? 'from ' : ''}Rs. {Number(item.effective_price).toLocaleString()}
                         </span>
                         {item.discount_price && (
-                          <span className="text-xs text-slate-400 line-through">
-                            Rs. {Number(item.price).toLocaleString()}
-                          </span>
+                          <>
+                            <span className="text-xs text-slate-400 line-through">
+                              Rs. {Number(item.price).toLocaleString()}
+                            </span>
+                            {item.discount_percent > 0 && (
+                              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                                -{item.discount_percent}%
+                              </span>
+                            )}
+                          </>
                         )}
                         {hasOptions && (
                           <span className="rounded-full bg-orange-50 px-2 py-0.5 text-[10px] font-bold text-orange-600">

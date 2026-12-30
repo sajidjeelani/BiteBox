@@ -16,6 +16,8 @@ import {
   Bell,
   BellRing,
   Flag,
+  Tag,
+  Gift,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useSettings } from '../../context/SettingsContext';
@@ -43,6 +45,8 @@ const NAV_ITEMS = [
   { to: '/vendor/live-orders', labelKey: 'live_orders', icon: GreenDotIcon },
   { to: '/vendor/orders', labelKey: 'orders_invoices', icon: ClipboardList },
   { to: '/vendor/menu', labelKey: 'menu_options', icon: UtensilsCrossed },
+  { to: '/vendor/coupons', labelKey: 'coupons_discounts', icon: Tag },
+  { to: '/vendor/referrals', labelKey: 'referral_program', icon: Gift },
   { to: '/vendor/ads', labelKey: 'advertisements', icon: Megaphone },
   { to: '/vendor/payments', labelKey: 'payments_qr', icon: CreditCard },
   { to: '/vendor/reports', labelKey: 'reports_complaints', icon: Flag },
